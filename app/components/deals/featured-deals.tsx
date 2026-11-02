@@ -4,9 +4,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
 import { DealCard, type Deal } from "./deal-card";
 
-// The dashboard's most valuable module: the cheapest observed option of each
-// search, cheapest-first inside the profile currency group. The caller hands
-// over already-ranked deals and whether the top one is comparable.
+// The dashboard's most valuable module: every observed option of each search,
+// favorites and cheapest first inside the profile currency group. The caller
+// hands over already-ranked deals and whether the top one is comparable.
 export function FeaturedDeals({
   deals,
   searchCount,
@@ -25,8 +25,8 @@ export function FeaturedDeals({
       title={singleSearch ? "Tu mejor oportunidad" : "Oportunidades detectadas"}
       description={
         singleSearch
-          ? "El mejor precio observado en tu ruta vigilada."
-          : "El mejor precio observado en cada una de tus rutas."
+          ? "Todas las opciones observadas en tu ruta vigilada."
+          : "Todas las opciones observadas en tus rutas."
       }
     >
       {searchCount === 0 ? (
