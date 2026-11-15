@@ -271,12 +271,12 @@ export function OfferCard({ data }: { data: OfferCardData }) {
     return (
       <article
         className={cn(
-          "overflow-hidden rounded-[25px] border bg-card shadow-soft",
+          "overflow-hidden rounded-[25px] border bg-card shadow-soft flex h-full flex-col",
           data.featured ? "border-brand/50" : "border-border",
         )}
       >
         {hero}
-        <div className="px-4 pb-5 pt-4 sm:px-6">
+        <div className="px-4 pb-5 pt-4 sm:px-6 flex-1 flex flex-col">
           {calendarBlock}
           <div className="mt-3">
             <DateEmptyState
@@ -299,13 +299,13 @@ export function OfferCard({ data }: { data: OfferCardData }) {
   return (
     <article
       className={cn(
-        "overflow-hidden rounded-[25px] border bg-card shadow-soft",
+        "overflow-hidden rounded-[25px] border bg-card shadow-soft flex h-full flex-col",
         data.featured ? "border-brand/50" : "border-border",
       )}
     >
       {hero}
 
-      <div className="@container px-4 pb-5 pt-4 sm:px-6">
+      <div className="@container px-4 pb-5 pt-4 sm:px-6 flex-1 flex flex-col">
         {calendarBlock}
 
         <section className="mt-4 grid overflow-hidden rounded-2xl border border-border @2xl:grid-cols-[1.1fr_1.4fr_1fr]">
@@ -431,7 +431,7 @@ export function OfferCard({ data }: { data: OfferCardData }) {
           <p className="mt-2 text-xs text-destructive">{refreshError}</p>
         ) : null}
 
-        <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-3">
+        <div className="mt-auto grid grid-cols-[1fr_1fr_auto] gap-3">
           {data.bookingUrl ? (
             <a
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-3 text-sm font-extrabold text-white transition-colors hover:bg-brand/90"
