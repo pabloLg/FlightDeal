@@ -29,9 +29,14 @@ import {
 import {
   buildTrends,
   pickDashboardRoutes,
+  routeKeyOf,
   type SearchLike,
   type StatLike,
 } from "@/src/domain/trends/summary";
+import {
+  favoriteTrendsByOption,
+  type FavoriteObservation,
+} from "@/src/domain/trends/favorite-trend";
 import type { FlightLeg } from "@/src/domain/sources/types";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +64,14 @@ type FlightOptionRow = {
   total_duration_min: number | null;
   outbound_legs: unknown;
   inbound_legs: unknown;
+};
+
+type FavoriteRow = {
+  search_id: string;
+  dedupe_key: string;
+  flight_option_id: string | null;
+  price_eur: number | string;
+  currency: string;
 };
 
 type StatRow = {
@@ -202,10 +215,30 @@ export default async function DashboardPage() {
 
   const { data: favorites } = await supabase
     .from("favorite_deals")
-    .select("search_id, dedupe_key");
+    .select("search_id, dedupe_key, flight_option_id, price_eur, currency");
   const favoriteKeys = new Set(
     (favorites ?? []).map((f) => `${f.search_id}:${f.dedupe_key}`),
   );
+
+  // Observed history of the favorited itineraries, so the trends card can show
+  // the favorite's own price line and not only the route-level minimum.
+  const favoriteOptionIds = [
+    ...new Set(
+      (favorites ?? [])
+        .map((f) => f.flight_option_id)
+        .filter((v): v is string => v != null),
+    ),
+  ];
+  let favPriceRows: FavoriteObservation[] = [];
+  if (favoriteOptionIds.length > 0) {
+    const { data: favPrices } = await supabase
+      .from("flight_prices")
+      .select("flight_option_id, price_eur, observed_at")
+      .in("flight_option_id", favoriteOptionIds)
+      .gte("observed_at", isoDaysAgo(6))
+      .order("observed_at", { ascending: false });
+    favPriceRows = (favPrices ?? []) as FavoriteObservation[];
+  }
 
   // City names for every airport the page is about to draw, resolved once from
   // the static dataset and shared by all cards.
@@ -246,7 +279,7 @@ export default async function DashboardPage() {
       const baseline = baselineBySearch.get(s.id) ?? null;
       const availableDates = [...(availableDatesBySearch.get(s.id) ?? [])].sort();
       const executionStatus = lastExecution.get(s.id)?.status ?? null;
-      return (optionsBySearch.get(s.id) ?? []).slice(0, 1).map(
+      return (optionsBySearch.get(s.id) ?? []).map(
         (opt) =>
           ({
             searchId: s.id,
@@ -285,7 +318,44 @@ export default async function DashboardPage() {
   // only decides which few routes fit here, and it never scores "best
   // opportunity": recent observations first, drops among them, then the rest.
   const today = isoDaysAgo(0);
-  const dashboardTrends = pickDashboardRoutes(
+
+  // Favorite overlay: routes the user favorited lead the list and carry the
+  // favorite's own observed price. Same currency rule as the deals ranking:
+  // amounts are never compared across currencies, the profile-currency
+  // favorite leads and the displayed price keeps its own currency.
+  const favTrendByOption = favoriteTrendsByOption(favPriceRows, today);
+  const searchById = new Map((searches ?? []).map((s) => [s.id, s]));
+  const favCandidatesByRoute = new Map<
+    string,
+    { price: number; currency: string; change: number | null }[]
+  >();
+  for (const f of (favorites ?? []) as FavoriteRow[]) {
+    const s = searchById.get(f.search_id);
+    if (!s) continue;
+    const trend = f.flight_option_id
+      ? favTrendByOption.get(f.flight_option_id)
+      : undefined;
+    const key = routeKeyOf(s);
+    const candidates = favCandidatesByRoute.get(key);
+    const candidate = {
+      price: Number(f.price_eur),
+      currency: f.currency,
+      change: trend?.change ?? null,
+    };
+    if (candidates) candidates.push(candidate);
+    else favCandidatesByRoute.set(key, [candidate]);
+  }
+  const favByRoute = new Map<
+    string,
+    { price: number; currency: string; change: number | null }
+  >();
+  for (const [key, candidates] of favCandidatesByRoute) {
+    const pick = cheapestIn(candidates, profileCurrency);
+    const chosen = candidates.find((c) => c === pick);
+    if (chosen) favByRoute.set(key, chosen);
+  }
+
+  const rankedTrends = pickDashboardRoutes(
     buildTrends(
       (searches ?? []).map(
         (s) =>
@@ -318,6 +388,12 @@ export default async function DashboardPage() {
     today,
     3,
   );
+  // Favorited routes always make the teaser, ahead of the recency pick.
+  const favoriteRouteKeys = new Set(favByRoute.keys());
+  const dashboardTrends = [
+    ...rankedTrends.filter((t) => favoriteRouteKeys.has(t.key)),
+    ...rankedTrends.filter((t) => !favoriteRouteKeys.has(t.key)),
+  ];
 
   // Recent alerts, scoped to this profile by RLS. The join to searches exists
   // only to label each dispatch with its route; there is no second source of
@@ -392,7 +468,8 @@ export default async function DashboardPage() {
             <CardHeader>
               <CardTitle>Tendencias</CardTitle>
               <CardDescription>
-                Mínimos observados por ruta en los últimos 7 días.
+                Mínimos observados por ruta en los últimos 7 días. ♥ es el
+                precio de tu favorito.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -408,26 +485,37 @@ export default async function DashboardPage() {
                     </p>
                   )}
                   <ul className="flex flex-col gap-2">
-                    {dashboardTrends.map((route) => (
-                      <li
-                        key={route.key}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className="font-medium text-brand-dark">
-                            {route.origin} → {route.destination}
+                    {dashboardTrends.map((route) => {
+                      const fav = favByRoute.get(route.key);
+                      return (
+                        <li
+                          key={route.key}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="font-medium text-brand-dark">
+                              {route.origin} → {route.destination}
+                            </span>
+                            {route.change !== null && route.change < 0 && (
+                              <Badge variant="ok">
+                                ↓ {Math.abs(route.change).toFixed(0)}%
+                              </Badge>
+                            )}
                           </span>
-                          {route.change !== null && route.change < 0 && (
-                            <Badge variant="ok">
-                              ↓ {Math.abs(route.change).toFixed(0)}%
-                            </Badge>
-                          )}
-                        </span>
-                        <span className="shrink-0 text-muted-foreground">
-                          desde {route.minPeriod.toFixed(2)} EUR
-                        </span>
-                      </li>
-                    ))}
+                          <span className="shrink-0 text-muted-foreground">
+                            {fav && (
+                              <span
+                                className="mr-2 font-medium text-brand"
+                                title="Tu vuelo favorito"
+                              >
+                                ♥ {fav.price.toFixed(2)} {fav.currency}
+                              </span>
+                            )}
+                            desde {route.minPeriod.toFixed(2)} EUR
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               )}
