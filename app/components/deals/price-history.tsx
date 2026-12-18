@@ -138,7 +138,7 @@ function AlertHistory({
       <p className="text-sm text-muted-foreground">
         {thresholdEur != null
           ? `Avisamos cada vez que el mejor precio baja de ${thresholdEur.toFixed(0)} EUR.`
-          : "Configura un umbral en Mis búsquedas para recibir avisos."}
+          : "Configura un umbral en «Gestionar búsqueda» para recibir avisos."}
       </p>
       {dispatches.map((d) => {
         const edge = Array.isArray(d.alerts_edge) ? d.alerts_edge[0] : d.alerts_edge;

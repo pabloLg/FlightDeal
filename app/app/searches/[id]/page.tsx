@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { AlertHistory, PriceHistory, type DispatchRow } from "@/components/deals/price-history";
 import { FlightDealCard } from "@/components/deals/flight-deal-card";
 import { SearchCalendar } from "@/components/deals/search-calendar";
+import { SearchManagePanel } from "@/components/search/search-manage-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -178,7 +179,7 @@ export default async function SearchResultsPage({
   const { data: search, error: searchError } = await supabase
     .from("searches")
     .select(
-      "id, origin, destination, depart_date, return_date, trip_type, cabin_class, stops, adults, alert_threshold_eur, date_flex_days",
+      "id, origin, destination, depart_date, return_date, trip_type, cabin_class, stops, adults, enabled, alert_threshold_eur, date_flex_days",
     )
     .eq("id", id)
     .single();
@@ -373,18 +374,30 @@ export default async function SearchResultsPage({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/dashboard#searches" />}
-          >
-            Editar búsqueda
-          </Button>
           <Button variant="ghost" render={<Link href="/dashboard" />}>
             Volver
           </Button>
         </div>
       </div>
+
+      <section aria-label="Gestionar búsqueda">
+        <SearchManagePanel
+          search={{
+            id: search.id,
+            origin: search.origin,
+            destination: search.destination,
+            depart_date: search.depart_date,
+            return_date: search.return_date,
+            trip_type: search.trip_type,
+            cabin_class: search.cabin_class,
+            stops: search.stops,
+            adults: search.adults,
+            enabled: search.enabled,
+            alert_threshold_eur: search.alert_threshold_eur,
+            date_flex_days: search.date_flex_days,
+          }}
+        />
+      </section>
 
       <SearchCalendar
         searchId={id}
@@ -415,11 +428,9 @@ export default async function SearchResultsPage({
               </p>
             )}
             <p>
-              Vuelve a ejecutarla desde{" "}
-              <Link className="font-semibold text-brand underline" href="/dashboard#searches">
-                Mis búsquedas
-              </Link>
-              . Si el error se repite, revisaremos el scraper.
+              Vuelve a ejecutarla con «Buscar vuelos para este día» en el
+              calendario de arriba. Si el error se repite, revisaremos el
+              scraper.
             </p>
           </CardContent>
         </Card>
@@ -581,7 +592,7 @@ export default async function SearchResultsPage({
               Aún no se ha disparado ninguna alerta para esta búsqueda.{" "}
               {search.alert_threshold_eur != null
                 ? `Avisamos cuando el mejor precio baja de ${search.alert_threshold_eur.toFixed(0)} EUR.`
-                : "Configura un umbral en Mis búsquedas para recibir avisos."}
+                : "Configura un umbral en «Gestionar búsqueda» para recibir avisos."}
             </p>
           ) : (
             <AlertHistory

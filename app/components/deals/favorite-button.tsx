@@ -48,7 +48,7 @@ export function FavoriteButton({
       disabled={pending}
       onClick={onClick}
       className={cn(
-        "grid size-12 place-items-center rounded-full border transition-colors disabled:opacity-60",
+        "grid size-12 cursor-pointer place-items-center rounded-full border transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60",
         favorited
           ? "border-destructive/30 bg-destructive/10 text-destructive"
           : "border-border bg-sky text-brand-dark hover:bg-sky-2",

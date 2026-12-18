@@ -242,3 +242,42 @@ fiable para los secretos: el `.gitignore` anidado no se aplica.
 | 9 | `feat/source-credentials` | Credenciales cifradas (AES-256-GCM), precedencia env→BD, `/settings`, autorización admin |
 
 La rama 8 corrige que el nav de 5 entradas se cortaba a 375 px (`flex-wrap`).
+
+## 15. Estado de ejecución (2026-12-16)
+
+**Dashboard sin «Mis búsquedas»; gestión en la página de la búsqueda.**
+
+- El bloque `#searches` (`SearchesView`) desaparece del dashboard y el enlace
+  «Mis búsquedas» del `header-nav` (quedan 4 destinos: Descubrir, Alertas,
+  Tendencias, Configuración). El formulario de creación del hero se conserva.
+- Cada tarjeta de «Oportunidades detectadas» (`OfferCard` vía `DealCard`)
+  lleva el botón visible **«Ejecutar búsqueda»**: lanza la búsqueda completa
+  de su búsqueda por `POST /api/searches/[id]` con el mismo `useSearchRun()`
+  del proveedor (todas las fuentes y días flex, un solo run a la vez,
+  `aria-busy`, spinner y `router.refresh()` al terminar). Si la búsqueda está
+  desactivada el botón queda deshabilitado y lo explica; el `UpdateBanner`
+  por día («Actualizar este día») sigue igual.
+- La gestión (editar, activar/desactivar, eliminar) se muda a
+  `/searches/[id]`: nueva sección «Gestionar búsqueda»
+  (`SearchManagePanel` + `EditSearchForm` extraído de `searches-view.tsx`),
+  con edición inline, toggle con `router.refresh()`, borrado con confirmación
+  inline que vuelve a `/dashboard` y alerta de error. `searches-view.tsx` y
+  su test se eliminan; copys que apuntaban a Mis búsquedas (error de
+  ejecución, umbral de alertas, `PriceHistory`, `TrendsView`) redirigen a
+  «Gestionar búsqueda» o a `/dashboard`.
+- `useSearchRun` muestra también los errores por toast (además del error
+  inline) y captura fallos de red.
+- Auditoría de la tarjeta y pulido de widgets compartidos: ver
+  `docs/audits/offer-card-ux-audit.md`.
+- Verificación: `typecheck`, `lint`, `test` (36 ficheros / 279 tests:
+  `offer-card.test.tsx` nuevo con 4, `search-manage-panel.test.tsx` nuevo con
+  4, menos 3 de `searches-view.test.tsx` borrado) y `build` en verde.
+  Comprobación local con Playwright sobre Supabase local a 1440 y 375 px:
+  cero «Mis búsquedas», 0 `#searches`, 2 tarjetas con «Ejecutar búsqueda»,
+  4 enlaces de nav, sin overflow horizontal a 375 px, botones Editar /
+  Desactivar / Eliminar en `/searches/[id]` y el formulario de edición abre
+  con `MAD`; 0 errores de consola. No se lanzó ninguna ejecución real (cuota
+  SerpAPI): el flujo del botón se cubre con tests de componente.
+- Limitación conocida: `/searches/[id]` sigue haciendo `notFound()` si la
+  búsqueda no tiene ninguna ejecución, así que una búsqueda sin opciones
+  observadas no tiene tarjeta en el dashboard ni enlace a su gestión.

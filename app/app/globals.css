@@ -87,7 +87,8 @@
   --secondary: var(--sky);
   --secondary-foreground: var(--brand-dark);
   --muted: var(--sky);
-  --muted-foreground: #6b8192;
+  /* #586f80 keeps 4.5:1 on white and the pale sky surfaces (was #6b8192). */
+  --muted-foreground: #586f80;
   --accent: var(--sky-2);
   --accent-foreground: var(--brand-dark);
   --destructive: #d64550;

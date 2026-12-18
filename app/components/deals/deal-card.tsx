@@ -15,6 +15,8 @@ export type Deal = {
   cabinClass: CabinClass;
   stops: Stops;
   adults: number;
+  /** Paused searches stay visible but cannot be executed from the card. */
+  searchEnabled: boolean;
   price: number;
   currency: string;
   airlines: string[];
@@ -42,6 +44,7 @@ export function DealCard({ deal, featured }: { deal: Deal; featured?: boolean })
     tripType: deal.tripType,
     cabinClass: deal.cabinClass,
     adults: deal.adults,
+    searchEnabled: deal.searchEnabled,
     price: deal.price,
     currency: deal.currency,
     baseline: deal.baseline,

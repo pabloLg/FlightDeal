@@ -6,7 +6,6 @@ import { RecentAlertsCard } from "@/components/alerts/recent-alerts";
 import { type Deal as DealType } from "@/components/deals/deal-card";
 import { FeaturedDeals } from "@/components/deals/featured-deals";
 import { SearchHero } from "@/components/search/search-hero";
-import { SearchesView } from "@/components/search/searches-view";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -292,6 +291,7 @@ export default async function DashboardPage() {
             cabinClass: s.cabin_class,
             stops: s.stops,
             adults: s.adults,
+            searchEnabled: s.enabled,
             price: Number(opt.price_eur),
             currency: opt.currency,
             airlines: opt.airlines ?? [],
@@ -450,17 +450,6 @@ export default async function DashboardPage() {
         searchCount={searchIds.length}
         featuredIsHonest={featuredIsHonest}
       />
-
-      <section id="searches" className="scroll-mt-24">
-        <SearchesView
-          searches={(searches ?? []).map((s) => ({
-            ...s,
-            lastExecution: lastExecution.get(s.id) ?? null,
-            bestPrice: cheapestBySearch.get(s.id) ?? null,
-          }))}
-          currency={profileCurrency}
-        />
-      </section>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section id="trends" className="scroll-mt-24">

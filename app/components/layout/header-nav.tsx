@@ -3,22 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
-import { Bell, Home, Search, Settings, TrendingUp } from "lucide-react";
+import { Bell, Home, Settings, TrendingUp } from "lucide-react";
 
-// Same five destinations, now with trends on its own page and alerts reachable
-// as a dashboard section.
+// Dashboard, alerts, trends and settings: search management lives inside each
+// search's results page, not in the top nav.
 const LINKS = [
   {
     href: "/dashboard",
     label: "Descubrir",
     icon: <Home className="size-4" aria-hidden />,
     match: (p: string) => p === "/dashboard",
-  },
-  {
-    href: "/dashboard#searches",
-    label: "Mis búsquedas",
-    icon: <Search className="size-4" aria-hidden />,
-    match: () => false,
   },
   {
     href: "/dashboard#alerts",

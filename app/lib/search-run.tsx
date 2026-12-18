@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 
 import { SearchLoadingOverlay } from "@/components/search/search-loading-overlay";
+import { useToast } from "@/components/ui/toast";
 
 type SearchRun = {
   /** Lanza una ejecución y espera a que acabe (o falle). */
@@ -28,6 +29,7 @@ const SearchRunContext = createContext<SearchRun | null>(null);
 
 export function SearchRunProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const { show } = useToast();
   const [runningId, setRunningId] = useState<string | null>(null);
   const [label, setLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +43,15 @@ export function SearchRunProvider({ children }: { children: ReactNode }) {
       setRunningId(searchId);
       setLabel(runLabel ?? null);
       setError(null);
+      const fail = (message: string) => {
+        setError(message);
+        show(message);
+      };
       try {
         const res = await fetch(`/api/searches/${searchId}`, { method: "POST" });
         if (!res.ok) {
           const body = await res.json().catch(() => null);
-          setError(body?.error ?? "No se pudo iniciar la búsqueda");
+          fail(body?.error ?? "No se pudo iniciar la búsqueda");
           return;
         }
         const { executionId } = await res.json();
@@ -58,6 +64,8 @@ export function SearchRunProvider({ children }: { children: ReactNode }) {
           if (execution.id !== executionId) break;
           if (["completed", "degraded", "failed"].includes(execution.status)) break;
         }
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "No se pudo iniciar la búsqueda");
       } finally {
         inFlight.current = false;
         setRunningId(null);
@@ -65,7 +73,7 @@ export function SearchRunProvider({ children }: { children: ReactNode }) {
         router.refresh();
       }
     },
-    [router],
+    [router, show],
   );
 
   return (

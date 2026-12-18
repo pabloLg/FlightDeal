@@ -18,6 +18,7 @@ function fmtChecked(iso: string | null): string | null {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Europe/Madrid",
   });
 }
 
@@ -36,13 +37,13 @@ export function UpdateBanner({
 
   return (
     <div className="mt-3.5 flex flex-col items-stretch justify-between gap-3.5 rounded-xl border border-opportunity/30 bg-opportunity/10 p-3 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-2 text-xs leading-snug text-opportunity">
+      <div className="flex items-center gap-2 text-xs leading-snug text-brand-dark">
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
-          className="size-4 shrink-0"
+          className="size-4 shrink-0 text-opportunity"
           aria-hidden
         >
           <circle cx="12" cy="12" r="9" />
@@ -56,7 +57,7 @@ export function UpdateBanner({
       </div>
       <button
         type="button"
-        className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-brand/40 bg-sky px-3 py-2.5 font-bold text-brand transition-colors hover:bg-sky-2 disabled:cursor-wait disabled:opacity-65"
+        className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-brand/40 bg-sky px-3 py-2.5 font-bold text-brand transition-colors hover:bg-sky-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-wait disabled:opacity-65"
         onClick={onRefresh}
         disabled={isRefreshing}
       >
@@ -76,7 +77,7 @@ export function UpdateBanner({
           <span className="block text-sm">
             {isRefreshing ? "Actualizando…" : refreshLabel}
           </span>
-          <small className="mt-0.5 block text-[10px] font-medium">
+          <small className="mt-0.5 block text-xs font-medium">
             {refreshSub}
           </small>
         </span>

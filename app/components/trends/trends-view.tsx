@@ -261,9 +261,9 @@ export function TrendsView({
           action={
             <Link
               className="text-sm font-semibold text-brand underline"
-              href="/dashboard#searches"
+              href="/dashboard"
             >
-              Ver mis búsquedas
+              Ir al dashboard
             </Link>
           }
         />
