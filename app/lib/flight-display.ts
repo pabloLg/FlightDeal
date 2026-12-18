@@ -1,6 +1,19 @@
 import { buildTfsUrl } from "@/src/domain/sources/tfs-url";
 import type { CabinClass, Stops, TripType } from "@/src/domain/sources/types";
 
+// Scraper legs store airport-local wall times without an offset. Treat a
+// missing zone as UTC and print in UTC so SSR and the browser agree.
+export function fmtClock(iso: string): string {
+  const naive = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(iso);
+  const d = new Date(naive ? `${iso}Z` : iso);
+  if (!Number.isFinite(d.getTime())) return "—";
+  return d.toLocaleTimeString("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 export function fmtDuration(min: number | null | undefined): string {
   if (!min || !Number.isFinite(min) || min <= 0) return "—";
   const h = Math.floor(min / 60);

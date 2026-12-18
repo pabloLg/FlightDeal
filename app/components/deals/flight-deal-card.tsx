@@ -3,20 +3,13 @@ import { Flame, Plane } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PriceTag } from "@/components/ui/price-tag";
-import { fmtDuration } from "@/lib/flight-display";
+import { fmtClock, fmtDuration } from "@/lib/flight-display";
 import type {
   FlightLeg,
   FlightOptionBookingLink,
 } from "@/src/domain/sources/types";
 import { splitPostData } from "@/src/domain/sources/booking-links";
 import { FavoriteButton } from "./favorite-button";
-
-function fmtTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("es-ES", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 /** Legacy rows stored the code inside flightNumber ("UX573"), the parser no longer does. */
 function bareNumber(leg: FlightLeg): string {
@@ -67,11 +60,11 @@ function LegTimeline({
           <li key={`${leg.flightNumber}-${i}`} className="text-sm">
             <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
               <span className="whitespace-nowrap tabular-nums">
-                {fmtTime(leg.departAt)} {leg.departAirport}
+                {fmtClock(leg.departAt)} {leg.departAirport}
               </span>
               <span aria-hidden className="h-px bg-border" />
               <span className="whitespace-nowrap text-right tabular-nums">
-                {leg.arriveAirport} {fmtTime(leg.arriveAt)}
+                {leg.arriveAirport} {fmtClock(leg.arriveAt)}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">

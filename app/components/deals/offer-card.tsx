@@ -13,7 +13,7 @@ import { UpdateBanner } from "./update-banner";
 import { WeeklyCalendar } from "./weekly-calendar";
 import { DateEmptyState } from "./date-empty-state";
 import { useRefreshDeal } from "./use-refresh-deal";
-import { fmtDuration } from "@/lib/flight-display";
+import { fmtClock, fmtDuration } from "@/lib/flight-display";
 import { directionSummary } from "@/src/domain/deals/flight-summary";
 import { isStale, outboundDepartDate } from "@/src/domain/deals/date-window";
 import type {
@@ -66,16 +66,6 @@ const CABIN_LABEL: Record<CabinClass, string> = {
   first: "Primera",
 };
 
-function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return "—";
-  return d.toLocaleTimeString("es-ES", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
 // Pin the zone: server renders in UTC and browser in local time (React #418).
 function fmtDateTime(iso: string): string {
   const d = new Date(iso);
@@ -122,7 +112,7 @@ function Direction({
             {summary.departAirport}
           </div>
           <div className="text-sm tabular-nums text-brand-dark">
-            {fmtTime(summary.departAt)}
+            {fmtClock(summary.departAt)}
           </div>
           <div className="truncate text-xs text-muted-foreground">
             {cityOf(cities, summary.departAirport)}
@@ -142,7 +132,7 @@ function Direction({
             {summary.arriveAirport}
           </div>
           <div className="text-sm tabular-nums text-brand-dark">
-            {fmtTime(summary.arriveAt)}
+            {fmtClock(summary.arriveAt)}
           </div>
           <div className="truncate text-xs text-muted-foreground">
             {cityOf(cities, summary.arriveAirport)}
