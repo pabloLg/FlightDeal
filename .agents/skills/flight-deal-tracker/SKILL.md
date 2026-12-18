@@ -41,14 +41,24 @@ Fuente de verdad del plan ejecutable: `docs/plans/FLIGHT-DEAL-TRACKER.md` (con l
 - `src/domain/search/retry-guard.ts` — reglas puras del reintento manual (D6).
 - `app/api/scheduler/tick/route.ts` — cron: retención + `scheduler_tick` + ejecuciones esperadas.
 - `app/api/admin/sources/retry/route.ts` — reintento manual auditado (`Bearer CRON_SECRET`, body `{ searchId }`).
+- `src/domain/search/archive.ts` — `isSearchExpired` (`depart_date < today`, `null` nunca vence); `interval.ts` — `RUN_INTERVAL_OPTIONS`/`parseRunInterval`.
+- `src/domain/deals/group.ts` — agrupación del dashboard (`destino|ruta|busqueda`, `parseGroupBy` acepta legacy `destination|route|search`).
+- `app/alerts/page.tsx` + `app/archived/page.tsx` + `components/alerts/alert-list.tsx` — Activas/Archivadas y búsquedas vencidas.
+- `supabase/tests/scheduler_tick_test.sql` — pgTAP del scheduler (`npm run test:db`, requiere Supabase local).
 - `.agents/skills/google-flights-scraper/` — skill del scraper.
-- Supabase migrations en carpeta de migraciones (por confirmar al arrancar F1).
 
 ## Comandos estándar
 
 Determinados en F1. Referente: `npm run lint`, `npm run typecheck` (o `tsc --noEmit`), `npm test`. Actualizar `AGENTS.md` cuando se definan.
 
 ## Estado actual
+
+### Incremento 2026-12-18 ✅ (archivado + `/alerts` + `/archived` + agrupación + intervalo por búsqueda)
+
+- **Archivado por fecha**: `isSearchExpired` en `src/domain/search/archive.ts` (`depart_date < current_date`, `null` nunca vence; sin columna nueva). `scheduler_tick()` (migración `20261218000000_search_interval.sql`) excluye vencidas y respeta `searches.run_interval_hours` (24–720 h; opciones 24/48/72/168) con 5 min de gracia; `scheduler_tick_test.sql` (pgTAP, `npm run test:db`, 13 asserts) lo verifica. `run_interval_hours` se edita en `/searches/[id]` (`parseRunInterval`, mínimo 24 h por el cron diario de Hobby).
+- **UI**: dashboard sólo hero + oportunidades agrupadas por Destino (defecto) / Ruta / Búsqueda (`src/domain/deals/group.ts`), grupos colapsados si hay varios, `?agrupar=ruta|busqueda` persistido (legacy `destination|route|search` aceptado); botón «Ejecutar búsqueda» azul oculto cuando la tarjeta muestra `UpdateBanner`; `/alerts` (Activas/Archivadas) y `/archived`; nav Descubrir/Alertas/Tendencias/Archivados/Configuración.
+- **Seed local**: 5 búsquedas (4 activas + 1 vencida), 6 opciones, 410 filas de `price_stats_daily` en 4 rutas, 2 alertas (1 activa + 1 archivada); `supabase db reset` lo reproduce sin red.
+- **Producción**: migración aplicada en la BD hospedada el 2026-12-18 (build temporal ya eliminado; no hay `supabase_migrations.schema_migrations`), deploy `flight-deal-alpha.vercel.app`; pendiente único: confirmar el cron real de las 06:00 (pospuesto por decisión del usuario).
 
 **F10 (Optimization) ✅ 2026-10-01** — slices 1-3 más la verificación en deploy real:
 - **Slice 1 (2026-09-28)**: bug real de F7 corregido — el tick lanzaba con `void` y Vercel congela la invocación al responder, así que el cron no ejecutaba nada en prod. Ahora espera secuencialmente con presupuesto de 45 s (el resto `deferred` → siguiente tick). Métricas sin tablas nuevas: `ms` por intento en `attempts`, `durationMs` en `raw_result`. Scraper ~10 s/ruta vs ~0,5 s de las APIs.

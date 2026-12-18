@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
-import { Bell, Home, Settings, TrendingUp } from "lucide-react";
+import { Archive, Bell, Home, Settings, TrendingUp } from "lucide-react";
 
-// Dashboard, alerts, trends and settings: search management lives inside each
-// search's results page, not in the top nav.
+// Dashboard, alerts, trends, archived and settings: search management lives
+// inside each search's results page, not in the top nav.
 const LINKS = [
   {
     href: "/dashboard",
@@ -15,16 +15,22 @@ const LINKS = [
     match: (p: string) => p === "/dashboard",
   },
   {
-    href: "/dashboard#alerts",
+    href: "/alerts",
     label: "Alertas",
     icon: <Bell className="size-4" aria-hidden />,
-    match: () => false,
+    match: (p: string) => p.startsWith("/alerts"),
   },
   {
     href: "/trends",
     label: "Tendencias",
     icon: <TrendingUp className="size-4" aria-hidden />,
     match: (p: string) => p.startsWith("/trends"),
+  },
+  {
+    href: "/archived",
+    label: "Archivados",
+    icon: <Archive className="size-4" aria-hidden />,
+    match: (p: string) => p.startsWith("/archived"),
   },
   {
     href: "/settings",

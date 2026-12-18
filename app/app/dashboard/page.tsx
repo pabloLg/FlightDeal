@@ -1,23 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { RecentAlertsCard } from "@/components/alerts/recent-alerts";
 import { type Deal as DealType } from "@/components/deals/deal-card";
 import { FeaturedDeals } from "@/components/deals/featured-deals";
 import { SearchHero } from "@/components/search/search-hero";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { SearchRunProvider } from "@/lib/search-run";
 import { cityMapFor } from "@/src/domain/sources/airports";
 import { isoDaysAgo, outboundDepartDate } from "@/src/domain/deals/date-window";
+import { parseGroupBy } from "@/src/domain/deals/group";
 import {
   cheapestIn,
   favoritesFirst,
@@ -25,17 +16,6 @@ import {
   topIsProfileCurrency,
   type RankableDeal,
 } from "@/src/domain/deals/rank";
-import {
-  buildTrends,
-  pickDashboardRoutes,
-  routeKeyOf,
-  type SearchLike,
-  type StatLike,
-} from "@/src/domain/trends/summary";
-import {
-  favoriteTrendsByOption,
-  type FavoriteObservation,
-} from "@/src/domain/trends/favorite-trend";
 import type { FlightLeg } from "@/src/domain/sources/types";
 
 export const dynamic = "force-dynamic";
@@ -65,14 +45,6 @@ type FlightOptionRow = {
   inbound_legs: unknown;
 };
 
-type FavoriteRow = {
-  search_id: string;
-  dedupe_key: string;
-  flight_option_id: string | null;
-  price_eur: number | string;
-  currency: string;
-};
-
 type StatRow = {
   search_id: string;
   stats_date: string;
@@ -80,25 +52,11 @@ type StatRow = {
   avg_price_eur: number | null;
 };
 
-// Shape of a dispatch joined to its alert edge and, through it, its search.
-// Only used to label the row with a route; nothing here is written back.
-type DispatchRow = {
-  id: string;
-  price_eur: number;
-  status: "dispatched" | "delivered" | "failed";
-  dispatched_at: string;
-  alerts_edge:
-    | {
-        threshold_eur: number | null;
-        searches: { origin: string; destination: string } | { origin: string; destination: string }[];
-      }
-    | {
-        threshold_eur: number | null;
-        searches: { origin: string; destination: string } | { origin: string; destination: string }[];
-      }[];
-};
-
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -108,6 +66,10 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
+  const sp = await searchParams;
+  const initialGroupBy = parseGroupBy(sp.agrupar);
+  const today = isoDaysAgo(0);
+
   // Profile currency decides which group leads and which badge is honest, so
   // it is fetched next to the searches instead of at the end of the page.
   const [{ data: searches }, { data: profile }] = await Promise.all([
@@ -115,6 +77,7 @@ export default async function DashboardPage() {
       .from("searches")
       .select("*")
       .eq("profile_id", user.id)
+      .or(`depart_date.is.null,depart_date.gte.${today}`)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("currency").eq("id", user.id).single(),
   ]);
@@ -214,30 +177,10 @@ export default async function DashboardPage() {
 
   const { data: favorites } = await supabase
     .from("favorite_deals")
-    .select("search_id, dedupe_key, flight_option_id, price_eur, currency");
+    .select("search_id, dedupe_key");
   const favoriteKeys = new Set(
     (favorites ?? []).map((f) => `${f.search_id}:${f.dedupe_key}`),
   );
-
-  // Observed history of the favorited itineraries, so the trends card can show
-  // the favorite's own price line and not only the route-level minimum.
-  const favoriteOptionIds = [
-    ...new Set(
-      (favorites ?? [])
-        .map((f) => f.flight_option_id)
-        .filter((v): v is string => v != null),
-    ),
-  ];
-  let favPriceRows: FavoriteObservation[] = [];
-  if (favoriteOptionIds.length > 0) {
-    const { data: favPrices } = await supabase
-      .from("flight_prices")
-      .select("flight_option_id, price_eur, observed_at")
-      .in("flight_option_id", favoriteOptionIds)
-      .gte("observed_at", isoDaysAgo(6))
-      .order("observed_at", { ascending: false });
-    favPriceRows = (favPrices ?? []) as FavoriteObservation[];
-  }
 
   // City names for every airport the page is about to draw, resolved once from
   // the static dataset and shared by all cards.
@@ -314,120 +257,6 @@ export default async function DashboardPage() {
   const rankedDeals = favoritesFirst(rankDeals(deals, profileCurrency));
   const featuredIsHonest = topIsProfileCurrency(rankedDeals, profileCurrency);
 
-  // Trends as a compact teaser: the /trends page owns the full picture. This
-  // only decides which few routes fit here, and it never scores "best
-  // opportunity": recent observations first, drops among them, then the rest.
-  const today = isoDaysAgo(0);
-
-  // Favorite overlay: routes the user favorited lead the list and carry the
-  // favorite's own observed price. Same currency rule as the deals ranking:
-  // amounts are never compared across currencies, the profile-currency
-  // favorite leads and the displayed price keeps its own currency.
-  const favTrendByOption = favoriteTrendsByOption(favPriceRows, today);
-  const searchById = new Map((searches ?? []).map((s) => [s.id, s]));
-  const favCandidatesByRoute = new Map<
-    string,
-    { price: number; currency: string; change: number | null }[]
-  >();
-  for (const f of (favorites ?? []) as FavoriteRow[]) {
-    const s = searchById.get(f.search_id);
-    if (!s) continue;
-    const trend = f.flight_option_id
-      ? favTrendByOption.get(f.flight_option_id)
-      : undefined;
-    const key = routeKeyOf(s);
-    const candidates = favCandidatesByRoute.get(key);
-    const candidate = {
-      price: Number(f.price_eur),
-      currency: f.currency,
-      change: trend?.change ?? null,
-    };
-    if (candidates) candidates.push(candidate);
-    else favCandidatesByRoute.set(key, [candidate]);
-  }
-  const favByRoute = new Map<
-    string,
-    { price: number; currency: string; change: number | null }
-  >();
-  for (const [key, candidates] of favCandidatesByRoute) {
-    const pick = cheapestIn(candidates, profileCurrency);
-    const chosen = candidates.find((c) => c === pick);
-    if (chosen) favByRoute.set(key, chosen);
-  }
-
-  const rankedTrends = pickDashboardRoutes(
-    buildTrends(
-      (searches ?? []).map(
-        (s) =>
-          ({
-            id: s.id,
-            origin: s.origin,
-            destination: s.destination,
-            depart_date: s.depart_date,
-            return_date: s.return_date,
-            trip_type: s.trip_type,
-            date_flex_days: s.date_flex_days,
-          }) satisfies SearchLike,
-      ),
-      statRows.map(
-        (s) =>
-          ({
-            search_id: s.search_id,
-            stats_date: s.stats_date,
-            min_price_eur: s.min_price_eur,
-          }) satisfies StatLike,
-      ),
-      Object.fromEntries(
-        (searches ?? []).map((s) => [
-          s.id,
-          lastExecution.get(s.id)?.finished_at ?? null,
-        ]),
-      ),
-      { period: "7", today },
-    ),
-    today,
-    3,
-  );
-  // Favorited routes always make the teaser, ahead of the recency pick.
-  const favoriteRouteKeys = new Set(favByRoute.keys());
-  const dashboardTrends = [
-    ...rankedTrends.filter((t) => favoriteRouteKeys.has(t.key)),
-    ...rankedTrends.filter((t) => !favoriteRouteKeys.has(t.key)),
-  ];
-
-  // Recent alerts, scoped to this profile by RLS. The join to searches exists
-  // only to label each dispatch with its route; there is no second source of
-  // truth for alerts. Dispatches store price_eur: alerts are evaluated
-  // against a EUR threshold, so both numbers are shown in EUR.
-  const { data: dispatches } = await supabase
-    .from("alert_dispatches")
-    .select(
-      "id, price_eur, status, dispatched_at, alerts_edge!inner(threshold_eur, searches!inner(origin, destination))",
-    )
-    .order("dispatched_at", { ascending: false })
-    .limit(8);
-
-  const recentAlerts = ((dispatches ?? []) as unknown as DispatchRow[]).map(
-    (dispatch) => {
-      const edge = Array.isArray(dispatch.alerts_edge)
-        ? dispatch.alerts_edge[0]
-        : dispatch.alerts_edge;
-      const search = Array.isArray(edge?.searches)
-        ? edge.searches[0]
-        : edge?.searches;
-      return {
-        id: dispatch.id,
-        route: search
-          ? `${search.origin} → ${search.destination}`
-          : "Ruta desconocida",
-        thresholdEur: edge?.threshold_eur ?? null,
-        price: Number(dispatch.price_eur),
-        status: dispatch.status,
-        dispatchedAt: dispatch.dispatched_at,
-      };
-    },
-  );
-
   const lastCheckedAt = (searches ?? [])
     .map((s) => lastExecution.get(s.id)?.finished_at ?? null)
     .filter((value): value is string => value != null)
@@ -449,79 +278,9 @@ export default async function DashboardPage() {
         deals={rankedDeals}
         searchCount={searchIds.length}
         featuredIsHonest={featuredIsHonest}
+        profileCurrency={profileCurrency}
+        initialGroupBy={initialGroupBy}
       />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section id="trends" className="scroll-mt-24">
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle>Tendencias</CardTitle>
-              <CardDescription>
-                Mínimos observados por ruta en los últimos 7 días. ♥ es el
-                precio de tu favorito.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {dashboardTrends.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Todavía no hay datos. Ejecuta una búsqueda para ver tendencias.
-                </p>
-              ) : (
-                <>
-                  {profileCurrency !== "EUR" && (
-                    <p className="text-xs text-muted-foreground">
-                      Histórico disponible en EUR.
-                    </p>
-                  )}
-                  <ul className="flex flex-col gap-2">
-                    {dashboardTrends.map((route) => {
-                      const fav = favByRoute.get(route.key);
-                      return (
-                        <li
-                          key={route.key}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span className="font-medium text-brand-dark">
-                              {route.origin} → {route.destination}
-                            </span>
-                            {route.change !== null && route.change < 0 && (
-                              <Badge variant="ok">
-                                ↓ {Math.abs(route.change).toFixed(0)}%
-                              </Badge>
-                            )}
-                          </span>
-                          <span className="shrink-0 text-muted-foreground">
-                            {fav && (
-                              <span
-                                className="mr-2 font-medium text-brand"
-                                title="Tu vuelo favorito"
-                              >
-                                ♥ {fav.price.toFixed(2)} {fav.currency}
-                              </span>
-                            )}
-                            desde {route.minPeriod.toFixed(2)} EUR
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-              <Link
-                href="/trends"
-                className="text-sm font-semibold text-brand hover:underline"
-              >
-                Ver todas las tendencias →
-              </Link>
-            </CardContent>
-          </Card>
-        </section>
-
-        <div className="scroll-mt-24">
-          <RecentAlertsCard alerts={recentAlerts} />
-        </div>
-      </div>
       </main>
     </SearchRunProvider>
   );

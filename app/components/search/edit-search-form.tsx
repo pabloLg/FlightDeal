@@ -6,6 +6,7 @@ import { updateSearch, type SearchFormState } from "@/app/actions/search";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RUN_INTERVAL_OPTIONS } from "@/src/domain/search/interval";
 
 export type SearchRow = {
   id: string;
@@ -20,6 +21,7 @@ export type SearchRow = {
   enabled: boolean;
   alert_threshold_eur: number | null;
   date_flex_days: number;
+  run_interval_hours: number;
 };
 
 const emptyState: SearchFormState = {};
@@ -134,6 +136,22 @@ export function EditSearchForm({
           max={21}
           defaultValue={search.date_flex_days}
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`interval-${search.id}`}>Cada cuánto buscar</Label>
+        <select
+          id={`interval-${search.id}`}
+          name="run_interval_hours"
+          className="field-control h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+          defaultValue={String(search.run_interval_hours)}
+        >
+          {RUN_INTERVAL_OPTIONS.map((option) => (
+            <option key={option.hours} value={option.hours}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex flex-col gap-1.5">

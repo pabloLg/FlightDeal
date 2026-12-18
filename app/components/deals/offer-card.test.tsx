@@ -132,9 +132,22 @@ describe("OfferCard", () => {
       name: "Ejecutar búsqueda MAD a BCN",
     });
     expect(button).toBeDisabled();
+    expect(button.className).toContain("bg-brand");
     expect(screen.getByText(/Búsqueda desactivada:/)).toBeTruthy();
 
     await userEvent.click(button);
     expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it("hides the execute button when the update banner is shown for a stale price", () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    renderCard({ executedAt: twoDaysAgo });
+
+    expect(
+      screen.queryByRole("button", { name: "Ejecutar búsqueda MAD a BCN" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Actualizar este día/ }),
+    ).toBeTruthy();
   });
 });

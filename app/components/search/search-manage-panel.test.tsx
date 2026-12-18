@@ -44,6 +44,7 @@ const search: SearchRow = {
   enabled: true,
   alert_threshold_eur: 80,
   date_flex_days: 0,
+  run_interval_hours: 24,
 };
 
 describe("SearchManagePanel", () => {
@@ -58,6 +59,7 @@ describe("SearchManagePanel", () => {
 
     expect(edit).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByLabelText("Origen")).toHaveValue("MAD");
+    expect(screen.getByLabelText("Cada cuánto buscar")).toHaveValue("24");
     expect(screen.getByRole("button", { name: "Cerrar edición" })).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Cerrar edición" }));

@@ -395,34 +395,36 @@ export function OfferCard({ data }: { data: OfferCardData }) {
         ) : null}
 
         <div className="mt-auto flex flex-col gap-2 pt-4">
-          <button
-            type="button"
-            onClick={executeSearch}
-            disabled={anyRunning || !searchEnabled}
-            aria-busy={searchRunning}
-            aria-label={
-              searchRunning
-                ? `Ejecutando búsqueda ${data.origin} a ${data.destination}`
-                : `Ejecutar búsqueda ${data.origin} a ${data.destination}`
-            }
-            title={
-              !searchEnabled
-                ? "Búsqueda desactivada: actívala en «Gestionar búsqueda» de su página de resultados."
-                : anyRunning && !searchRunning
-                  ? "Ya hay una búsqueda en curso."
-                  : "Consultar de nuevo todas las fuentes con las fechas de la búsqueda."
-            }
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-brand-dark transition-colors hover:bg-sky focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                searchRunning && "animate-spin motion-reduce:animate-none",
-              )}
-              aria-hidden
-            />
-            {searchRunning ? "Ejecutando…" : "Ejecutar búsqueda"}
-          </button>
+          {!stale ? (
+            <button
+              type="button"
+              onClick={executeSearch}
+              disabled={anyRunning || !searchEnabled}
+              aria-busy={searchRunning}
+              aria-label={
+                searchRunning
+                  ? `Ejecutando búsqueda ${data.origin} a ${data.destination}`
+                  : `Ejecutar búsqueda ${data.origin} a ${data.destination}`
+              }
+              title={
+                !searchEnabled
+                  ? "Búsqueda desactivada: actívala en «Gestionar búsqueda» de su página de resultados."
+                  : anyRunning && !searchRunning
+                    ? "Ya hay una búsqueda en curso."
+                    : "Consultar de nuevo todas las fuentes con las fechas de la búsqueda."
+              }
+              className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-3 text-sm font-extrabold text-white transition-colors hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  searchRunning && "animate-spin motion-reduce:animate-none",
+                )}
+                aria-hidden
+              />
+              {searchRunning ? "Ejecutando…" : "Ejecutar búsqueda"}
+            </button>
+          ) : null}
           {!searchEnabled ? (
             <p className="text-xs text-muted-foreground">
               Búsqueda desactivada: actívala en «Gestionar búsqueda» de su página

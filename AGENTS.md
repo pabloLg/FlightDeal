@@ -6,7 +6,7 @@ Next.js (App Router, **v16 — ver breaking changes en `node_modules/next/dist/d
 
 ## Fase actual
 
-Plan congelado en `docs/plans/FLIGHT-DEAL-TRACKER.md`. **MVP cerrado y verificado en producción: F1–F5, F7, F8, F9, F2c y F10 ✅** (F2c el 2026-09-28: wiring real del scraper Google con `playwright-core` + click-through del tramo de regreso vía RPC `GetShoppingResults`; Chromium se instala aparte y en self-hosted se apunta con `CHROMIUM_PATH`. F10 verificado en deploy real el 2026-10-02, con 7 bugs corregidos: ver plan y `docs/audits/f10-optimization-audit.md`). **F6 (Telegram) pospuesta post-MVP por decisión del usuario (2026-10-02): no arrancarla sin que lo pida.** En curso (2026-10-08): **F11 agregación tarjeta-por-fuente** (`searchWithSequentialMerge`, `flight_options.source_id`, badge en UI, sin fusión) + **fase booking híbrida** (SerpAPI barata por POST + Ignav top-3 por GET, `flight_options.booking_links`, genérico siempre visible). **Tendencias desplegada en producción (2026-10-13):** página `/trends` por ruta + resumen en el Dashboard, solo lectura sobre `price_stats_daily` (EUR), sin tocar esquema/RLS/scrapers; ver `docs/plans/TRENDS-REDESIGN.md`. Docker engine OK (VHDX en `E:\DockerDesktop\wsl`).
+Plan congelado en `docs/plans/FLIGHT-DEAL-TRACKER.md`. **MVP cerrado y verificado en producción: F1–F5, F7, F8, F9, F2c y F10 ✅** (F2c el 2026-09-28: wiring real del scraper Google con `playwright-core` + click-through del tramo de regreso vía RPC `GetShoppingResults`; Chromium se instala aparte y en self-hosted se apunta con `CHROMIUM_PATH`. F10 verificado en deploy real el 2026-10-02, con 7 bugs corregidos: ver plan y `docs/audits/f10-optimization-audit.md`). **F6 (Telegram) pospuesta post-MVP por decisión del usuario (2026-10-02): no arrancarla sin que lo pida.** En curso (2026-10-08): **F11 agregación tarjeta-por-fuente** (`searchWithSequentialMerge`, `flight_options.source_id`, badge en UI, sin fusión) + **fase booking híbrida** (SerpAPI barata por POST + Ignav top-3 por GET, `flight_options.booking_links`, genérico siempre visible). **Tendencias desplegada en producción (2026-10-13):** página `/trends` por ruta + resumen en el Dashboard, solo lectura sobre `price_stats_daily` (EUR), sin tocar esquema/RLS/scrapers; ver `docs/plans/TRENDS-REDESIGN.md`. **Incremento 2026-12-18:** archivado calculado al leer por `depart_date` (`< today`; `null` nunca vence, sin `archived_at`), dashboard sólo hero + oportunidades agrupadas por Destino/Ruta/Búsqueda (`?agrupar=ruta|busqueda`), páginas `/alerts` (Activas/Archivadas) y `/archived`, botón «Ejecutar búsqueda» azul oculto si la tarjeta muestra «Actualizar este día», e intervalo por búsqueda (`searches.run_interval_hours`, 24–720 h, selector en `/searches/[id]`, `scheduler_tick()` excluye vencidas y respeta el intervalo con 5 min de gracia; migración `20261218000000_search_interval.sql` aplicada en Supabase hospedado). Seed local determinista: ~90 días de `price_stats_daily` en 4 rutas + 1 búsqueda vencida y alertas activa/archivada. Docker engine OK (VHDX en `E:\DockerDesktop\wsl`).
 
 Producción: Vercel `flight-deal` (scope `pablo-cdfb`, Root Directory `app`) contra Supabase hospedado `extpuygtrjvqzkmouqef`. **Desplegar desde la raíz del repo** (`E:\Scrapping`), nunca desde `app/`: el Root Directory se aplicaría dos veces y falla con `No Next.js version detected`. Cadenas de `vercel curl` usan `$env:VERCEL_TOKEN` (con `--token` el valor se reenvía al curl y falla).
 
@@ -33,9 +33,11 @@ Todos se ejecutan en `app/` (working-dir).
 - Lint: `npm run lint`
 - Typecheck: `npm run typecheck` (`tsc --noEmit`)
 - Tests: `npm test` (`vitest run`)
+- Tests SQL del scheduler: `npm run test:db` (`supabase test db`, pgTAP; requiere `supabase start` + `supabase db reset`; no corre en CI)
 - Build: `npm run build`
 - Supabase local: `supabase start` (requiere Docker), `supabase db reset`, `supabase stop`
 - Migraciones: `supabase migration new <name>` → editar SQL → `supabase db reset`
+- En la BD hospedada no hay `supabase_migrations.schema_migrations`: las migraciones se aplican a mano (la `20261218000000_search_interval.sql` se aplicó el 2026-12-18 con un build temporal ya eliminado). Aplicar antes de desplegar código que lea columnas nuevas.
 
 Local y CI en **Node 22** (local 22.23.2 desde 2026-10-03; CI `node-version: 22`). `npm ci` funciona sin flags: `--legacy-peer-deps` ya no hace falta (el conflicto de peers venía de Node 20.15).
 
@@ -44,9 +46,9 @@ Local y CI en **Node 22** (local 22.23.2 desde 2026-10-03; CI `node-version: 22`
 - Raíz `E:\Scrapping`: `.agents/skills`, `docs/plans/FLIGHT-DEAL-TRACKER.md`, `AGENTS.md`, `opencode.json` (plugin + MCP Playwright), `.github/workflows/ci.yml`.
 - `app/` — app Next.js (scaffold + auth). Alias `@/*` → `app/*`.
   - `app/actions/auth.ts` — Server Actions (signUp/signIn/signOut).
-  - `app/login`, `app/signup`, `app/dashboard`, `app/page.tsx` — rutas.
+  - `app/login`, `app/signup`, `app/dashboard`, `app/alerts`, `app/archived`, `app/trends`, `app/page.tsx` — rutas.
   - `lib/supabase/{client,server,middleware}.ts`, `proxy.ts` — Supabase SSR (Next 16: proxy en vez de middleware).
-  - `supabase/migrations/` + `supabase/seed.sql` — base de datos (esquema completo + RLS multi-tenant).
+  - `supabase/migrations/` + `supabase/seed.sql` + `supabase/tests/` — base de datos (esquema completo + RLS multi-tenant) y tests pgTAP.
   - `components/ui/` — shadcn base-nova (Base UI: usa `render` prop, no `asChild`).
   - `lib/utils.test.ts`, `vitest.config.ts`, `vitest.setup.ts` — tests.
 - Previsto: `src/domain/sources/` — `FlightSource` + `GoogleFlightsScraperSource` + `MockFlightSource` (F2).

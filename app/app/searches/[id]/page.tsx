@@ -18,7 +18,8 @@ import { cityMapFor } from "@/src/domain/sources/airports";
 import { favoritesFirst } from "@/src/domain/deals/rank";
 import { combineDailyStats, routineAverage, type RouteStatRow } from "@/src/domain/deals/route-history";
 import { availableDatesOf, resolveDateView } from "@/src/domain/deals/date-view";
-import { outboundDepartDate } from "@/src/domain/deals/date-window";
+import { isoDaysAgo, outboundDepartDate } from "@/src/domain/deals/date-window";
+import { isSearchExpired } from "@/src/domain/search/archive";
 import {
   airlineOptions,
   applyFilters,
@@ -179,11 +180,16 @@ export default async function SearchResultsPage({
   const { data: search, error: searchError } = await supabase
     .from("searches")
     .select(
-      "id, origin, destination, depart_date, return_date, trip_type, cabin_class, stops, adults, enabled, alert_threshold_eur, date_flex_days",
+      "id, origin, destination, depart_date, return_date, trip_type, cabin_class, stops, adults, enabled, alert_threshold_eur, date_flex_days, run_interval_hours",
     )
     .eq("id", id)
     .single();
   if (searchError || !search) notFound();
+
+  const archived = isSearchExpired(
+    { depart_date: search.depart_date },
+    isoDaysAgo(0),
+  );
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -342,6 +348,7 @@ export default async function SearchResultsPage({
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <FreshnessChip checkedAt={headerExec.finished_at} />
+            {archived ? <Badge variant="warn">Archivada</Badge> : null}
             {search.alert_threshold_eur != null ? (
               <Badge variant="info">
                 Alerta: avisar por debajo de{" "}
@@ -349,6 +356,12 @@ export default async function SearchResultsPage({
               </Badge>
             ) : null}
           </div>
+          {archived ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Búsqueda vencida: no se ejecuta en las comprobaciones programadas.
+              Edita la fecha de salida en «Gestionar búsqueda» para reactivarla.
+            </p>
+          ) : null}
           {sourceTrace ? (
             <div className="mt-2">
               <SourceTraceNote trace={sourceTrace} />
@@ -395,6 +408,7 @@ export default async function SearchResultsPage({
             enabled: search.enabled,
             alert_threshold_eur: search.alert_threshold_eur,
             date_flex_days: search.date_flex_days,
+            run_interval_hours: search.run_interval_hours,
           }}
         />
       </section>

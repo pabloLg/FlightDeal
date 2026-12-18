@@ -6,6 +6,7 @@ import { after } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { ensureProfile } from "@/lib/profiles";
+import { parseRunInterval } from "@/src/domain/search/interval";
 import { runExecution, type SearchRow } from "@/src/domain/search/execute-search";
 
 export type SearchFormState = { error?: string; searchId?: string };
@@ -30,6 +31,11 @@ async function requireUserId() {
   if (!user) redirect("/login");
   await ensureProfile(supabase, user);
   return { supabase, userId: user.id };
+}
+
+function readInterval(formData: FormData): number | null {
+  const raw = formData.get("run_interval_hours");
+  return parseRunInterval(typeof raw === "string" ? raw : null);
 }
 
 function readForm(formData: FormData) {
@@ -65,10 +71,18 @@ export async function createSearch(
   if (!values.origin || !values.destination) {
     return { error: "Origen y destino son obligatorios" };
   }
+  const runInterval = readInterval(formData);
+  if (runInterval === null) {
+    return { error: "Frecuencia de búsqueda no válida" };
+  }
 
   const { data, error } = await supabase
     .from("searches")
-    .insert({ ...values, profile_id: userId })
+    .insert({
+      ...values,
+      run_interval_hours: runInterval,
+      profile_id: userId,
+    })
     .select("id")
     .single();
 
@@ -84,9 +98,14 @@ export async function updateSearch(
   formData: FormData,
 ): Promise<SearchFormState> {
   const supabase = await requireUser();
+  const values = readForm(formData);
+  const runInterval = readInterval(formData);
+  if (runInterval === null) {
+    return { error: "Frecuencia de búsqueda no válida" };
+  }
   const { error } = await supabase
     .from("searches")
-    .update(readForm(formData))
+    .update({ ...values, run_interval_hours: runInterval })
     .eq("id", id);
 
   if (error) return { error: error.message };
