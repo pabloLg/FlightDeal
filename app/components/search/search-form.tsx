@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 
 import { createSearch, type SearchFormState } from "@/app/actions/search";
 import { useSearchRun } from "@/lib/search-run";
+import { AirportInput } from "@/components/search/airport-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ export function SearchForm() {
   const busy = pending || runningId !== null;
 
   return (
-    <Card className="ring-brand/15 shadow-card">
+    <Card className="ring-brand/15 shadow-card overflow-visible">
       <CardHeader>
         <CardTitle className="text-base">Nueva búsqueda</CardTitle>
       </CardHeader>
@@ -42,11 +43,11 @@ export function SearchForm() {
         >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="origin">Origen</Label>
-            <Input id="origin" name="origin" placeholder="MAD" required />
+            <AirportInput id="origin" name="origin" placeholder="Ciudad o código (MAD)" required />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="destination">Destino</Label>
-            <Input id="destination" name="destination" placeholder="BCN" required />
+            <AirportInput id="destination" name="destination" placeholder="Ciudad o código (BCN)" required />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="depart_date">Salida</Label>

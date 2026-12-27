@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,5 +40,41 @@ describe("SearchForm", () => {
     await userEvent.type(flex, "3");
 
     expect(screen.getByText(/solo se consulta Google Flights/)).toBeTruthy();
+  });
+
+  it("sugiere aeropuertos y al elegir rellena el código IATA", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        airports: [
+          { code: "BCN", city: "Barcelona", name: "Josep Tarradellas Barcelona-El Prat", country: "ES", countryName: "España" },
+          { code: "BLA", city: "Barcelona", name: "General José Antonio Anzoátegui", country: "VE", countryName: "Venezuela" },
+        ],
+      }),
+    } as Response);
+
+    render(<SearchForm />);
+    const origin = screen.getByLabelText("Origen") as HTMLInputElement;
+    await userEvent.type(origin, "Barc");
+
+    const option = await screen.findByRole("option", { name: /Barcelona, España/i });
+    await userEvent.click(option);
+
+    expect(origin.value).toBe("BCN");
+    expect(fetchMock).toHaveBeenCalled();
+    fetchMock.mockRestore();
+  });
+
+  it("permite escribir un código IATA manualmente", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ airports: [] }),
+    } as Response);
+    render(<SearchForm />);
+    const dest = screen.getByLabelText("Destino") as HTMLInputElement;
+    await userEvent.type(dest, "mad");
+    expect(dest.value).toBe("MAD");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    fetchMock.mockRestore();
   });
 });

@@ -9,13 +9,8 @@ import { SearchRunProvider } from "@/lib/search-run";
 import { cityMapFor } from "@/src/domain/sources/airports";
 import { isoDaysAgo, outboundDepartDate } from "@/src/domain/deals/date-window";
 import { parseGroupBy } from "@/src/domain/deals/group";
-import {
-  cheapestIn,
-  favoritesFirst,
-  rankDeals,
-  topIsProfileCurrency,
-  type RankableDeal,
-} from "@/src/domain/deals/rank";
+import { parseOrderBy } from "@/src/domain/deals/order";
+import { cheapestIn, type RankableDeal } from "@/src/domain/deals/rank";
 import type { FlightLeg } from "@/src/domain/sources/types";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +63,7 @@ export default async function DashboardPage({
 
   const sp = await searchParams;
   const initialGroupBy = parseGroupBy(sp.agrupar);
+  const initialOrderBy = parseOrderBy(sp.orden);
   const today = isoDaysAgo(0);
 
   // Profile currency decides which group leads and which badge is honest, so
@@ -202,60 +198,64 @@ export default async function DashboardPage({
   // Cheapest option per search with the currency it was quoted in: a search
   // whose sources quote different currencies shows the profile-currency one
   // and never an assumed EUR.
-  const cheapestBySearch = new Map<string, RankableDeal>();
+  const cheapestBySearch = new Map<
+    string,
+    RankableDeal & { opt: FlightOptionRow }
+  >();
   for (const [id, list] of optionsBySearch) {
     const cheapest = cheapestIn(
-      list.map((opt) => ({ price: Number(opt.price_eur), currency: opt.currency })),
+      list.map((opt) => ({
+        price: Number(opt.price_eur),
+        currency: opt.currency,
+        opt,
+      })),
       profileCurrency,
     );
     if (cheapest) cheapestBySearch.set(id, cheapest);
   }
 
-  const deals: DealType[] = (searches ?? [])
-    .flatMap((s) => {
-      // When the newest run degraded, the prices on screen are the last good
-      // run's, so the freshness chip must date them, not the failed attempt.
-      const executedAt =
-        (displayExecBySearch.get(s.id) ?? lastExecution.get(s.id))?.finished_at ??
-        null;
-      const baseline = baselineBySearch.get(s.id) ?? null;
-      const availableDates = [...(availableDatesBySearch.get(s.id) ?? [])].sort();
-      const executionStatus = lastExecution.get(s.id)?.status ?? null;
-      return (optionsBySearch.get(s.id) ?? []).map(
-        (opt) =>
-          ({
-            searchId: s.id,
-            optionId: opt.id,
-            origin: s.origin,
-            destination: s.destination,
-            departDate: s.depart_date,
-            returnDate: s.return_date,
-            tripType: s.trip_type,
-            cabinClass: s.cabin_class,
-            stops: s.stops,
-            adults: s.adults,
-            searchEnabled: s.enabled,
-            price: Number(opt.price_eur),
-            currency: opt.currency,
-            airlines: opt.airlines ?? [],
-            legs: (opt.outbound_legs ?? []) as FlightLeg[],
-            totalDurationMin: opt.total_duration_min,
-            baseline,
-            executedAt,
-            availableDates,
-            executionStatus,
-            cities,
-            isFavorite: favoriteKeys.has(`${s.id}:${opt.dedupe_key}`),
-          }) satisfies DealType,
-      );
-    });
-
-  // Amounts in different currencies are never compared: the profile-currency
-  // group leads and only that group earns the global "best opportunity" badge.
-  // Favorites float to the front afterwards, keeping that ranking inside each
-  // group.
-  const rankedDeals = favoritesFirst(rankDeals(deals, profileCurrency));
-  const featuredIsHonest = topIsProfileCurrency(rankedDeals, profileCurrency);
+  // One card per search: its best offer (cheapest observed option), as before
+  // the favorites/grouping refactor expanded every option.
+  const deals: DealType[] = (searches ?? []).flatMap((s) => {
+    const cheapest = cheapestBySearch.get(s.id);
+    if (!cheapest) return [];
+    const opt = cheapest.opt;
+    // When the newest run degraded, the prices on screen are the last good
+    // run's, so the freshness chip must date them, not the failed attempt.
+    const executedAt =
+      (displayExecBySearch.get(s.id) ?? lastExecution.get(s.id))?.finished_at ??
+      null;
+    const baseline = baselineBySearch.get(s.id) ?? null;
+    const availableDates = [...(availableDatesBySearch.get(s.id) ?? [])].sort();
+    const executionStatus = lastExecution.get(s.id)?.status ?? null;
+    return [
+      {
+        searchId: s.id,
+        optionId: opt.id,
+        origin: s.origin,
+        destination: s.destination,
+        departDate: s.depart_date,
+        returnDate: s.return_date,
+        tripType: s.trip_type,
+        cabinClass: s.cabin_class,
+        stops: s.stops,
+        adults: s.adults,
+        searchEnabled: s.enabled,
+        price: Number(opt.price_eur),
+        currency: opt.currency,
+        airlines: opt.airlines ?? [],
+        legs: (opt.outbound_legs ?? []) as FlightLeg[],
+        totalDurationMin: opt.total_duration_min,
+        baseline,
+        createdAt: s.created_at as string,
+        executedAt,
+        availableDates,
+        executionStatus,
+        cities,
+        isFavorite: favoriteKeys.has(`${s.id}:${opt.dedupe_key}`),
+      } satisfies DealType,
+    ];
+  });
 
   const lastCheckedAt = (searches ?? [])
     .map((s) => lastExecution.get(s.id)?.finished_at ?? null)
@@ -275,11 +275,11 @@ export default async function DashboardPage({
       />
 
       <FeaturedDeals
-        deals={rankedDeals}
+        deals={deals}
         searchCount={searchIds.length}
-        featuredIsHonest={featuredIsHonest}
         profileCurrency={profileCurrency}
         initialGroupBy={initialGroupBy}
+        initialOrderBy={initialOrderBy}
       />
       </main>
     </SearchRunProvider>

@@ -42,7 +42,7 @@ export function SearchManagePanel({ search }: { search: SearchRow }) {
   };
 
   return (
-    <Card size="sm">
+    <Card size="sm" className="overflow-visible">
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

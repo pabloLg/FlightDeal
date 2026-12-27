@@ -3,6 +3,7 @@
 import { useEffect, useActionState, useState } from "react";
 
 import { updateSearch, type SearchFormState } from "@/app/actions/search";
+import { AirportInput } from "@/components/search/airport-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,20 +52,20 @@ export function EditSearchForm({
     <form action={formAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`origin-${search.id}`}>Origen</Label>
-        <Input
+        <AirportInput
           id={`origin-${search.id}`}
           name="origin"
-          maxLength={3}
+          placeholder="Ciudad o código (MAD)"
           required
           defaultValue={search.origin}
         />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`destination-${search.id}`}>Destino</Label>
-        <Input
+        <AirportInput
           id={`destination-${search.id}`}
           name="destination"
-          maxLength={3}
+          placeholder="Ciudad o código (BCN)"
           required
           defaultValue={search.destination}
         />

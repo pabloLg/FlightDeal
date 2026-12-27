@@ -23,6 +23,8 @@ export type Deal = {
   legs: FlightLeg[];
   totalDurationMin: number | null;
   baseline: number | null;
+  /** searches.created_at: fecha de creación de la búsqueda, para ordenar. */
+  createdAt: string;
   executedAt: string | null;
   availableDates?: string[];
   executionStatus?: string | null;

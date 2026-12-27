@@ -46,10 +46,10 @@ export function topIsProfileCurrency(
 
 // Cheapest option for one search, preferring the profile currency. Returns
 // the currency it was quoted in so callers never display an assumed EUR.
-export function cheapestIn(
-  list: RankableDeal[],
+export function cheapestIn<T extends RankableDeal>(
+  list: T[],
   profileCurrency: string,
-): RankableDeal | null {
+): T | null {
   if (list.length === 0) return null;
   return rankDeals(list, profileCurrency)[0];
 }

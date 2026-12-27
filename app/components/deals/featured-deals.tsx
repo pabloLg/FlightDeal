@@ -6,13 +6,22 @@ import { cn } from "cn";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
-import { cheapestIn } from "@/src/domain/deals/rank";
 import {
   GROUP_BY_OPTIONS,
   groupDeals,
   type DealGroup,
   type GroupBy,
 } from "@/src/domain/deals/group";
+import {
+  ORDER_BY_OPTIONS,
+  orderDeals,
+  type OrderBy,
+} from "@/src/domain/deals/order";
+import {
+  cheapestIn,
+  rankDeals,
+  topIsProfileCurrency,
+} from "@/src/domain/deals/rank";
 import { DealCard, type Deal } from "./deal-card";
 
 function groupHeading(group: DealGroup<Deal>, by: GroupBy) {
@@ -47,42 +56,79 @@ function groupHeading(group: DealGroup<Deal>, by: GroupBy) {
   };
 }
 
-// The dashboard's most valuable module: every observed option of each active
-// search, grouped so a profile with many routes does not become an endless
-// feed. Favorites and cheapest stay first inside the profile currency group.
+// The dashboard's most valuable module: the best observed option of each
+// search, favorites in their own block first and the rest grouped by the
+// selected criterion (destino/ruta/búsqueda); both ordered by search creation
+// date (default) or price.
 export function FeaturedDeals({
   deals,
   searchCount,
-  featuredIsHonest,
   profileCurrency,
   initialGroupBy,
+  initialOrderBy,
 }: {
   deals: Deal[];
   searchCount: number;
-  featuredIsHonest: boolean;
   profileCurrency: string;
   initialGroupBy: GroupBy;
+  initialOrderBy: OrderBy;
 }) {
   const singleSearch = searchCount === 1;
   const [groupBy, setGroupBy] = useState<GroupBy>(initialGroupBy);
+  const [orderBy, setOrderBy] = useState<OrderBy>(initialOrderBy);
   // null = default state per grouping: one group opens, many stay collapsed.
   const [expandedKeys, setExpandedKeys] = useState<Set<string> | null>(null);
 
-  const groups = useMemo(() => groupDeals(deals, groupBy), [deals, groupBy]);
-  const bestOptionId = deals[0]?.optionId;
+  const sorted = useMemo(
+    () => orderDeals(deals, orderBy, profileCurrency),
+    [deals, orderBy, profileCurrency],
+  );
+  const favorites = useMemo(
+    () => sorted.filter((deal) => deal.isFavorite),
+    [sorted],
+  );
+  const rest = useMemo(
+    () => sorted.filter((deal) => !deal.isFavorite),
+    [sorted],
+  );
+  const groups = useMemo(() => groupDeals(rest, groupBy), [rest, groupBy]);
 
-  const changeGroup = (next: GroupBy) => {
-    setGroupBy(next);
-    setExpandedKeys(null);
+  // El badge "mejor oportunidad" es la oferta más barata en moneda del perfil,
+  // independiente del orden visible (ordenar por fecha no debe moverlo).
+  const priceOrdered = useMemo(
+    () => rankDeals(deals, profileCurrency),
+    [deals, profileCurrency],
+  );
+  const featuredOptionId = topIsProfileCurrency(priceOrdered, profileCurrency)
+    ? (priceOrdered[0]?.optionId ?? null)
+    : null;
+
+  const updateParams = (mutate: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(window.location.search);
-    if (next === "destino") params.delete("agrupar");
-    else params.set("agrupar", next);
+    mutate(params);
     const query = params.toString();
     window.history.replaceState(
       null,
       "",
       `${window.location.pathname}${query ? `?${query}` : ""}`,
     );
+  };
+
+  const changeGroup = (next: GroupBy) => {
+    setGroupBy(next);
+    setExpandedKeys(null);
+    updateParams((params) => {
+      if (next === "destino") params.delete("agrupar");
+      else params.set("agrupar", next);
+    });
+  };
+
+  const changeOrder = (next: OrderBy) => {
+    setOrderBy(next);
+    updateParams((params) => {
+      if (next === "fecha") params.delete("orden");
+      else params.set("orden", next);
+    });
   };
 
   const isOpen = (key: string) =>
@@ -102,23 +148,54 @@ export function FeaturedDeals({
     });
   };
 
+  const selectClass =
+    "field-control h-8 rounded-lg border border-border bg-card px-2 text-sm text-ink";
+
   const selector =
     deals.length > 0 ? (
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        Agrupar por
-        <select
-          className="field-control h-8 rounded-lg border border-border bg-card px-2 text-sm text-ink"
-          value={groupBy}
-          onChange={(event) => changeGroup(event.target.value as GroupBy)}
-        >
-          {GROUP_BY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Agrupar por
+          <select
+            className={selectClass}
+            value={groupBy}
+            onChange={(event) => changeGroup(event.target.value as GroupBy)}
+          >
+            {GROUP_BY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Ordenar por
+          <select
+            className={selectClass}
+            value={orderBy}
+            onChange={(event) => changeOrder(event.target.value as OrderBy)}
+          >
+            {ORDER_BY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
     ) : undefined;
+
+  const grid = (list: Deal[]) => (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((deal) => (
+        <DealCard
+          key={deal.optionId}
+          deal={deal}
+          featured={deal.optionId === featuredOptionId}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <SectionCard
@@ -127,8 +204,8 @@ export function FeaturedDeals({
       title={singleSearch ? "Tu mejor oportunidad" : "Oportunidades detectadas"}
       description={
         singleSearch
-          ? "Todas las opciones observadas en tu ruta vigilada."
-          : "Todas las opciones observadas en tus rutas, agrupadas por destino, ruta o búsqueda."
+          ? "El mejor precio observado en tu ruta vigilada."
+          : "El mejor precio observado en cada una de tus rutas."
       }
       action={selector}
     >
@@ -145,6 +222,12 @@ export function FeaturedDeals({
         />
       ) : (
         <div className="flex flex-col gap-4">
+          {favorites.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold text-brand-dark">Favoritos</h3>
+              {grid(favorites)}
+            </section>
+          )}
           {groups.map((group, index) => {
             const open = isOpen(group.key);
             const heading = groupHeading(group, groupBy);
@@ -195,17 +278,12 @@ export function FeaturedDeals({
                   </span>
                 </button>
                 {open && (
-                  <div
-                    id={panelId}
-                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-                  >
+                  <div id={panelId} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {group.deals.map((deal) => (
                       <DealCard
                         key={deal.optionId}
                         deal={deal}
-                        featured={
-                          featuredIsHonest && deal.optionId === bestOptionId
-                        }
+                        featured={deal.optionId === featuredOptionId}
                       />
                     ))}
                   </div>
