@@ -252,7 +252,6 @@ export async function evaluateAndDispatchAlerts(
       .from("alerts_edge")
       .select("id, last_fired_at, cooldown_hours")
       .eq("search_id", search.id)
-      .eq("provider", "telegram")
       .eq("threshold_eur", threshold)
       .maybeSingle();
 
@@ -271,11 +270,10 @@ export async function evaluateAndDispatchAlerts(
       .upsert(
         {
           search_id: search.id,
-          provider: "telegram",
           threshold_eur: threshold,
           cooldown_hours: 24,
         },
-        { onConflict: "search_id,provider,threshold_eur", ignoreDuplicates: false },
+        { onConflict: "search_id,threshold_eur", ignoreDuplicates: false },
       )
       .select()
       .single();

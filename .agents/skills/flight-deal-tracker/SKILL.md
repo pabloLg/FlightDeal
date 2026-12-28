@@ -18,7 +18,7 @@ Fuente de verdad del plan ejecutable: `docs/plans/FLIGHT-DEAL-TRACKER.md` (con l
 | Cookies | Consent-only anónimas (SOCS). Prohibido login/NID |
 | Bloqueo | Fail-closed + `POST /admin/sources/retry` manual auditado. Sin evasión |
 | Retención | Detalle 3 meses TTL (`run_retention()`); `price_stats_daily` indefinido salvo flag `retention_keep_aggregates=false` (purgar todo) |
-| Alertas | Provider pattern; Telegram primero; bot único |
+| Alertas | Patrón de alertas; umbral configurable y cooldown. Los avisos se registran en /alerts. |
 | Concurrencia | Leases (tick) en Postgres |
 | Seguridad | RLS multi-tenant día 1 |
 

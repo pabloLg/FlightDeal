@@ -102,10 +102,10 @@ Implementaciones:
 - **Criterios**: alerta se dispara y se registra dispatch, no duplica en ventana.
 - **Verificado (2026-09-25)**: `src/domain/alerts/evaluate-alert.ts` (engine puro, 7 tests) + campo "Umbral de alerta (EUR)" en crear/editar búsqueda (`searches.alert_threshold_eur`). Tras cada ejecución completada se evalúa mejor precio vs umbral: si ≤ umbral y fuera de cooldown, materializa `alerts_edge` (telegram, 24h) y registra `alert_dispatches` (`dispatched`; envío real en F6). E2E: 60≤80 → dispatch + edge; 2ª ejecución en ventana → sin duplicado; umbral 50 → 60>50 sin disparo. Auditoría: `docs/audits/f5-alerts-audit.md`.
 
-### F6 — Telegram (pospuesta post-MVP)
+### F6 - Alertas sin proveedor externo
 - Bot único, comandos, suscripción, callback/estado.
 - **Criterios**: suscripción ok, mensaje de alerta recibido, rate limit respetado.
-- **Nota**: reordenada al FINAL del roadmap por decisión del usuario (2026-09-25) y **pospuesta post-MVP el 2026-10-02**. No se pierde diseño: F5 registra `alert_dispatches` (`dispatched`) y `alerts_edge` (provider `telegram`) como contrato de entrada; F7 ya expone el histórico de dispatchs en `/searches/[id]`. F6 solo añadirá el bot (webhook/getUpdates, comandos, chat_id por profile, `delivered`/`failed`).
+- **Contrato actualizado**: Las alertas ahora funcionan sin proveedor externo. `alerts_edge` ya no tiene `provider` obligatorio, solo `threshold_eur` y `cooldown_hours`. El umbral y cooldown se guardan en `searches.alert_threshold_eur` y `alerts_edge`. El flujo completo está en F5 (`evaluateAndDispatchAlerts`) y F7 (`/searches/[id]` page). No se requiere canal de envío (F6 Telegram pospuesta).
 
 ### F7 — Scheduler
 - Tick interno en Postgres (leases), Vercel Cron dispara.
@@ -166,7 +166,7 @@ Foto del estado tras el rediseño visual/UX. **Ninguna fase del MVP está a medi
 
 - **Legal**: ToS de Google prohíben queries automatizadas; precedentes hiQ v. LinkedIn / Meta v. Bright Data; derecho sui generis UE; GDPR. Uso personal y de bajo volumen; sin evasión de CAPTCHA/anti-bot.
 - **Técnico**: BotGuard firma RPCs con token `X-Goog-BatchExecute-Bgr` (desde ~ago/2026) → exige navegador real (Playwright), no request simple. Cambios de estructura → structure-guard fail-closed.
-- **Límites**: Vercel Hobby (cron 1/día, timeout 300 s, 1M invocaciones/mes); Supabase Free (500 MB, pausa 7 días, edge fn 150s/2s CPU); Telegram ~30 msg/s (1/s por chat, 20/min/grupo); SerpAPI free 250/mes 50/h.
+- **Límites**: Vercel Hobby (cron 1/día, timeout 300 s, 1M invocaciones/mes); Supabase Free (500 MB, pausa 7 días, edge fn 150s/2s CPU); Alerta local en /alerts (sin dependencia de canal externo); SerpAPI free 250/mes 50/h.
 - **Mitigación general**: fail-closed + `POST /admin/sources/retry` auditado con rate limit; fixtures; observabilidad.
 
 ## 7. Entregables transversales

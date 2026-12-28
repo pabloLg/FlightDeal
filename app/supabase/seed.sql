@@ -289,12 +289,12 @@ values
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000002',
-    80.00, 'telegram', 24, now() - interval '2 hours'
+    80.00, null, 24, now() - interval '2 hours'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-00000000000d',
-    100.00, 'telegram', 24, now() - interval '12 days'
+    100.00, null, 24, now() - interval '12 days'
   )
 on conflict (search_id, provider, threshold_eur) do update set
   last_fired_at = excluded.last_fired_at;

@@ -86,7 +86,7 @@ create table public.alerts_edge (
   id uuid primary key default gen_random_uuid(),
   search_id uuid not null references public.searches (id) on delete cascade,
   threshold_eur numeric(10, 2) not null check (threshold_eur >= 0),
-  provider text not null default 'telegram' check (provider in ('telegram')),
+  provider text not null default null check (provider in (null)),
   cooldown_hours int not null default 24 check (cooldown_hours >= 1),
   last_fired_at timestamptz,
   created_at timestamptz not null default now(),
