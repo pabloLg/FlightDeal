@@ -109,10 +109,15 @@ export default async function ArchivedPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  {manual ? <ArchiveSearchButton searchId={search.id} /> : null}
+                  {manual ? (
+                    <ArchiveSearchButton
+                      searchId={search.id}
+                      route={`${search.origin} → ${search.destination}`}
+                    />
+                  ) : null}
                   <Link
                     href={`/searches/${search.id}`}
-                    className="text-sm font-semibold text-brand hover:underline"
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline sm:min-h-7"
                   >
                     Ver resultados →
                   </Link>

@@ -58,6 +58,8 @@ describe("SearchForm", () => {
     await userEvent.type(origin, "Barc");
 
     const option = await screen.findByRole("option", { name: /Barcelona, España/i });
+    // La lista vive en un portal de <body>: las tarjetas con overflow-hidden no la recortan.
+    expect(screen.getByRole("listbox").parentElement).toBe(document.body);
     await userEvent.click(option);
 
     expect(origin.value).toBe("BCN");

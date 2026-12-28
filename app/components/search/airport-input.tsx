@@ -1,11 +1,19 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 type Match = { code: string; city: string; name: string; country: string; countryName: string };
+
+type ListPosition = {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+};
 
 type Props = {
   id: string;
@@ -21,8 +29,10 @@ export function AirportInput({ id, name, placeholder, defaultValue = "", require
   const [matches, setMatches] = useState<Match[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [position, setPosition] = useState<ListPosition | null>(null);
   const listId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -33,11 +43,39 @@ export function AirportInput({ id, name, placeholder, defaultValue = "", require
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!wrapRef.current?.contains(target) && !listRef.current?.contains(target)) {
+        setOpen(false);
+      }
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  // La lista se portaliza en <body>: los articles con overflow-hidden recortaban
+  // el desplegable dentro de las tarjetas de edición.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom;
+      const upward = below < 260 && rect.top > below;
+      setPosition(
+        upward
+          ? { left: rect.left, width: rect.width, bottom: window.innerHeight - rect.top + 4 }
+          : { left: rect.left, width: rect.width, top: rect.bottom + 4 },
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
 
   function fetchMatches(q: string) {
     if (timer.current) clearTimeout(timer.current);
@@ -118,40 +156,50 @@ export function AirportInput({ id, name, placeholder, defaultValue = "", require
         onBlur={() => setOpen(false)}
         className={className}
       />
-      {open && matches.length > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-md"
-        >
-          {matches.map((m, i) => (
-            <li
-              id={`${listId}-${i}`}
-              key={m.code}
-              role="option"
-              aria-selected={i === active}
-              className={cn(
-                "cursor-pointer rounded-md px-2 py-1.5",
-                i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
-              )}
-              onMouseDown={(e) => {
-                // Evita perder el foco antes de aplicar la selección.
-                e.preventDefault();
-                select(m);
-              }}
-              onMouseEnter={() => setActive(i)}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate">
-                  {m.city}, {m.countryName}
-                  <span className="text-muted-foreground"> · {m.name}</span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">{m.code}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {open &&
+        matches.length > 0 &&
+        position &&
+        createPortal(
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            style={{
+              left: position.left,
+              width: position.width,
+              ...(position.top != null ? { top: position.top } : { bottom: position.bottom }),
+            }}
+            className="fixed z-50 max-h-64 overflow-auto rounded-lg border border-border bg-popover p-1 text-sm shadow-md"
+          >
+            {matches.map((m, i) => (
+              <li
+                id={`${listId}-${i}`}
+                key={m.code}
+                role="option"
+                aria-selected={i === active}
+                className={cn(
+                  "cursor-pointer rounded-md px-2 py-1.5",
+                  i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
+                )}
+                onMouseDown={(e) => {
+                  // Evita perder el foco antes de aplicar la selección.
+                  e.preventDefault();
+                  select(m);
+                }}
+                onMouseEnter={() => setActive(i)}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate">
+                    {m.city}, {m.countryName}
+                    <span className="text-muted-foreground"> · {m.name}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{m.code}</span>
+                </div>
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }

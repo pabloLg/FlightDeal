@@ -48,8 +48,15 @@ export function EditSearchForm({
     }
   }, [state, pending, onDone]);
 
+  // Al abrir la edición, enfocar el primer campo lleva al usuario al formulario
+  // aunque la tarjeta sea larga en móvil.
+  useEffect(() => {
+    document.getElementById(`origin-${search.id}`)?.focus();
+  }, [search.id]);
+
   return (
-    <form action={formAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="@container">
+    <form action={formAction} className="grid gap-3 @sm:grid-cols-2 @2xl:grid-cols-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`origin-${search.id}`}>Origen</Label>
         <AirportInput
@@ -188,16 +195,17 @@ export function EditSearchForm({
         value={roundTrip ? "round_trip" : "one_way"}
       />
 
-      <div className="flex items-end sm:col-span-2 lg:col-span-4">
+      <div className="flex items-end @sm:col-span-2 @2xl:col-span-4">
         <Button type="submit" size="sm" disabled={pending || busy}>
           Guardar cambios
         </Button>
       </div>
       {state?.error && (
-        <p className="text-sm text-destructive sm:col-span-2 lg:col-span-4" role="alert">
+        <p className="text-sm text-destructive @sm:col-span-2 @2xl:col-span-4" role="alert">
           {state.error}
         </p>
       )}
     </form>
+    </div>
   );
 }

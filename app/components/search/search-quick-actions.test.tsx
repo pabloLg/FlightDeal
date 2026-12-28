@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ToastProvider } from "@/components/ui/toast";
 import { SearchQuickActions } from "./search-quick-actions";
 import type { SearchRow } from "./edit-search-form";
 
@@ -45,45 +46,98 @@ const search: SearchRow = {
   run_interval_hours: 24,
 };
 
-describe("SearchQuickActions", () => {
-  it("archives the search from the dashboard card", async () => {
-    render(<SearchQuickActions search={search} />);
+const renderCard = () =>
+  render(
+    <ToastProvider>
+      <SearchQuickActions search={search} />
+    </ToastProvider>,
+  );
 
-    await userEvent.click(screen.getByRole("button", { name: "Gestionar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Archivar" }));
+describe("SearchQuickActions", () => {
+  it("archives the search, names the action with its route and announces it", async () => {
+    renderCard();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gestionar búsqueda MAD → BCN" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Archivar búsqueda MAD → BCN" }),
+    );
 
     await waitFor(() =>
       expect(mocks.archiveSearch).toHaveBeenCalledWith("search-1", true),
     );
     expect(mocks.refresh).toHaveBeenCalled();
+    expect(screen.getByText("Búsqueda MAD → BCN archivada")).toBeTruthy();
   });
 
-  it("asks for confirmation before deleting", async () => {
-    render(<SearchQuickActions search={search} />);
+  it("confirms delete, focuses cancel, closes with Escape and announces the delete", async () => {
+    renderCard();
 
-    await userEvent.click(screen.getByRole("button", { name: "Gestionar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gestionar búsqueda MAD → BCN" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eliminar búsqueda MAD → BCN" }),
+    );
     expect(screen.getByText(/¿Eliminar MAD → BCN/)).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    const cancel = screen.getByRole("button", { name: "Cancelar eliminación" });
+    expect(document.activeElement).toBe(cancel);
+
+    await userEvent.click(cancel);
+    expect(screen.queryByText(/¿Eliminar MAD → BCN/)).toBeNull();
     expect(mocks.deleteSearch).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eliminar búsqueda MAD → BCN" }),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Cancelar eliminación" }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByText(/¿Eliminar MAD → BCN/)).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Eliminar búsqueda MAD → BCN" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eliminar búsqueda MAD → BCN" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Sí, eliminar búsqueda MAD → BCN" }),
+    );
 
     await waitFor(() =>
       expect(mocks.deleteSearch).toHaveBeenCalledWith("search-1"),
     );
     expect(mocks.refresh).toHaveBeenCalled();
+    expect(screen.getByText("Búsqueda MAD → BCN eliminada")).toBeTruthy();
   });
 
-  it("opens the edit form inline", async () => {
-    render(<SearchQuickActions search={search} />);
+  it("opens the edit form inline, focuses Origen and closes the panel with Escape", async () => {
+    renderCard();
 
-    await userEvent.click(screen.getByRole("button", { name: "Gestionar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Editar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gestionar búsqueda MAD → BCN" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Editar búsqueda MAD → BCN" }),
+    );
 
     expect(screen.getByLabelText("Origen")).toHaveValue("MAD");
+    expect(document.activeElement).toBe(screen.getByLabelText("Origen"));
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeTruthy();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cerrar edición de búsqueda MAD → BCN" }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("button", { name: "Editar búsqueda MAD → BCN" }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Gestionar búsqueda MAD → BCN" }),
+    );
   });
 });
