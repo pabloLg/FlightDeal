@@ -2,6 +2,7 @@ import type {
   HtmlFetcher,
   ReturnLegsFetcher,
 } from "./google-flights-scraper-source";
+import { extractDs1Json, hasSearchResultsShape } from "./parse-page";
 import { parseReturnLegs } from "./rpc-return-legs";
 import type { Browser, Page, Response } from "playwright-core";
 
@@ -19,7 +20,8 @@ import type { Browser, Page, Response } from "playwright-core";
 
 const CONSENT_COOKIE = {
   name: "SOCS",
-  value: "CAESHAgBEhIaAB",
+  value:
+    "CAESNQgjEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjYwOTA2LjA1X3AwGgJlcyACGgYIgNDR1QY",
   domain: ".google.com",
   path: "/",
 };
@@ -32,10 +34,18 @@ const NAV_TIMEOUT = 45_000;
 // yet. Short on purpose: the card is not what decides success.
 const PENDING_PAYLOAD_GRACE_MS = 8_000;
 
-// Success signal for a results page: the server-rendered payload. Both the
-// card variant and the payload-only variant ship it, so it is what decides.
+// Success signal for a results page: the server-rendered payload with the
+// search shape. A shell/homepage also ships a ds:1 callback, so the marker
+// alone is not enough.
 export function hasResultsPayload(html: string): boolean {
-  return html.includes(RESULTS_PAYLOAD);
+  if (!html.includes(RESULTS_PAYLOAD)) return false;
+  return hasSearchResultsShape(extractDs1Json(html));
+}
+
+export function detectWall(url: string): "sorry" | "consent" | null {
+  if (/\/sorry(?:\/|$|\?)/i.test(url)) return "sorry";
+  if (/(?:^|[./])consent\.google\.|\/consent(?:\/|$|\?)/i.test(url)) return "consent";
+  return null;
 }
 
 // One deadline per search, owned by GoogleFlightsScraperSource. Per-operation
@@ -172,15 +182,18 @@ async function withPage<T>(
 
 // Consent wall: only ever "accept", never a personal choice, and never a login.
 async function acceptConsentIfShown(page: Page, deadline: number): Promise<void> {
-  const form = page.locator('form[action*="consent"]');
-  if ((await form.count()) === 0) return;
   const accept = page
-    .locator('form[action*="consent"] button, button:has-text("Aceptar todo"), button:has-text("Accept all")')
+    .locator(
+      'button:has-text("Aceptar todo"), button:has-text("Accept all"), form[action*="consent"] button',
+    )
     .first();
-  if ((await accept.count()) > 0) await accept.click();
-  await page.waitForLoadState("domcontentloaded", {
-    timeout: budgetLeft(deadline, "consent"),
-  });
+  if ((await accept.count()) === 0) return;
+  await accept.click({ timeout: budgetLeft(deadline, "consent") }).catch(() => {});
+  await page
+    .waitForLoadState("domcontentloaded", {
+      timeout: budgetLeft(deadline, "consent"),
+    })
+    .catch(() => {});
 }
 
 async function openResults(page: Page, url: string, deadline: number): Promise<void> {
@@ -188,7 +201,12 @@ async function openResults(page: Page, url: string, deadline: number): Promise<v
     waitUntil: "domcontentloaded",
     timeout: budgetLeft(deadline, "goto"),
   });
+  const before = detectWall(page.url());
+  if (before === "sorry") throw new Error("blocked_google_sorry");
   await acceptConsentIfShown(page, deadline);
+  const after = detectWall(page.url());
+  if (after === "sorry") throw new Error("blocked_google_sorry");
+  if (after === "consent") throw new Error("consent_wall");
 }
 
 export const playwrightHtmlFetcher: HtmlFetcher = (url, deadline) =>

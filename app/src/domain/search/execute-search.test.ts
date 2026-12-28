@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "./execute-search";
-import { runExecution, type SearchRow } from "./execute-search";
+import { runExecution, toSearchParams, type SearchRow } from "./execute-search";
 
 const search: SearchRow = {
   id: "search-1",
@@ -80,6 +80,21 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = { ...originalEnv };
+});
+
+describe("toSearchParams", () => {
+  it("uses today's date for an undated search instead of a past fallback", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-28T10:00:00Z"));
+      expect(toSearchParams({ ...search, depart_date: null }, "EUR").departDate).toBe(
+        "2026-12-28",
+      );
+      expect(toSearchParams(search, "EUR").departDate).toBe("2026-10-15");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("runExecution with the failover chain", () => {

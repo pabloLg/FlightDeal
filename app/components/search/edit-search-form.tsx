@@ -76,6 +76,7 @@ export function EditSearchForm({
           id={`depart-${search.id}`}
           name="depart_date"
           type="date"
+          required
           defaultValue={search.depart_date ?? ""}
         />
       </div>

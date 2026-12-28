@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronDown, Flame, Plane } from "lucide-react";
 import { cn } from "cn";
@@ -56,18 +57,75 @@ function groupHeading(group: DealGroup<Deal>, by: GroupBy) {
   };
 }
 
+export type EmptySearch = {
+  searchId: string;
+  origin: string;
+  destination: string;
+  departDate: string | null;
+  returnDate: string | null;
+  tripType: "round_trip" | "one_way";
+  executionStatus: string | null;
+  cities: Record<string, string>;
+};
+
+function emptySearchMessage(status: string | null): string {
+  if (status === "pending" || status === "running") return "Buscando vuelos…";
+  if (status === "degraded") return "La última búsqueda no pudo consultar las fuentes.";
+  if (status === "failed") return "La última búsqueda falló.";
+  if (status === "completed") return "No se encontraron vuelos para esta fecha.";
+  return "Todavía no se ha ejecutado esta búsqueda.";
+}
+
+function EmptySearchCard({ search }: { search: EmptySearch }) {
+  const city = (code: string) => search.cities[code] ?? code;
+  const dates = search.departDate ? `Salida ${search.departDate}` : "Sin fecha fija";
+  const back = search.returnDate ? ` · regreso ${search.returnDate}` : "";
+  const trip = search.tripType === "one_way" ? " · solo ida" : "";
+  return (
+    <article className="flex flex-col gap-3 rounded-[25px] border border-dashed border-border bg-card p-5 shadow-soft">
+      <div className="flex items-center gap-3">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky text-brand" aria-hidden>
+          <Plane className="size-5" />
+        </div>
+        <div className="min-w-0">
+          <h4 className="text-lg font-extrabold tracking-tight text-brand-dark">
+            {search.origin} <span className="text-brand">→</span> {search.destination}
+          </h4>
+          <div className="truncate text-xs text-muted-foreground">
+            {city(search.origin)} ({search.origin}) → {city(search.destination)} ({search.destination})
+          </div>
+        </div>
+      </div>
+      <div className="text-xs text-muted-foreground">
+        {dates}
+        {back}
+        {trip}
+      </div>
+      <p className="text-sm text-muted-foreground">{emptySearchMessage(search.executionStatus)}</p>
+      <Link
+        className="flex min-h-11 items-center justify-center rounded-xl border border-brand/40 bg-sky px-3 text-sm font-extrabold text-brand-dark transition-colors hover:bg-sky-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        href={`/searches/${search.searchId}`}
+      >
+        Ver vuelos
+      </Link>
+    </article>
+  );
+}
+
 // The dashboard's most valuable module: the best observed option of each
 // search, favorites in their own block first and the rest grouped by the
 // selected criterion (destino/ruta/búsqueda); both ordered by search creation
-// date (default) or price.
+// date (default) or price. Searches with no offer yet keep a card of their own.
 export function FeaturedDeals({
   deals,
+  emptySearches = [],
   searchCount,
   profileCurrency,
   initialGroupBy,
   initialOrderBy,
 }: {
   deals: Deal[];
+  emptySearches?: EmptySearch[];
   searchCount: number;
   profileCurrency: string;
   initialGroupBy: GroupBy;
@@ -215,11 +273,6 @@ export function FeaturedDeals({
           title="☁️ Estamos esperando tus primeros resultados"
           body="Crea tu primera búsqueda arriba y aquí aparecerán las oportunidades que encontremos."
         />
-      ) : deals.length === 0 ? (
-        <EmptyState
-          title="Todavía no hay precios"
-          body="Tus rutas están monitorizadas. En cuanto se ejecute una búsqueda verás aquí los precios encontrados."
-        />
       ) : (
         <div className="flex flex-col gap-4">
           {favorites.length > 0 && (
@@ -291,6 +344,18 @@ export function FeaturedDeals({
               </div>
             );
           })}
+          {emptySearches.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold text-brand-dark">
+                Sin oferta todavía
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {emptySearches.map((search) => (
+                  <EmptySearchCard key={search.searchId} search={search} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </SectionCard>

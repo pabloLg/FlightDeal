@@ -59,6 +59,16 @@ function formatTime(raw: unknown): string | null {
   return `${pad(h)}:${pad(m)}:00`;
 }
 
+// A real results payload has route legs at [1] and the two option slots at
+// [2]/[3] (arrays when fares exist, null when legitimately empty). The Google
+// Flights home shell also ships a parseable ds:1, but only two entries long.
+export function hasSearchResultsShape(data: unknown): boolean {
+  if (!Array.isArray(data) || data.length < 4) return false;
+  if (!Array.isArray(data[1])) return false;
+  const slot = (index: number) => data[index] === null || Array.isArray(data[index]);
+  return slot(2) && slot(3);
+}
+
 // Shared by both carriers of the same payload shape: the page's ds:1 script and
 // the GetShoppingResults RPC body (see rpc-return-legs.ts).
 export function parseOptionsPayload(data: unknown): RawFlightOption[] {
@@ -170,7 +180,7 @@ export function extractDs1Json(html: string): unknown {
 
 export function parsePage(html: string): RawFlightOption[] {
   const data = extractDs1Json(html);
-  if (data === null) return [];
+  if (data === null || !hasSearchResultsShape(data)) return [];
   return parseOptionsPayload(data);
 }
 

@@ -1,4 +1,4 @@
-import { extractDs1Json } from "./parse-page";
+import { extractDs1Json, hasSearchResultsShape } from "./parse-page";
 
 // Structure guard for the Google Flights results page: fail-closed validation
 // that a captured HTML still matches the shape the parser expects. On any
@@ -46,6 +46,13 @@ export function structureGuard(html: string): StructureCheck {
       ok: false,
       version: STRUCTURE_VERSION,
       reason: "parse_failed:ds1_missing_or_corrupt",
+    };
+  }
+  if (!hasSearchResultsShape(data)) {
+    return {
+      ok: false,
+      version: STRUCTURE_VERSION,
+      reason: "parse_failed:ds1_not_search_results",
     };
   }
 

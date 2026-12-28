@@ -2,7 +2,13 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 
-import { browserPlan, hasResultsPayload, stepTimeout, withBudget } from "./playwright-fetcher";
+import {
+  browserPlan,
+  detectWall,
+  hasResultsPayload,
+  stepTimeout,
+  withBudget,
+} from "./playwright-fetcher";
 
 describe("browserPlan", () => {
   it("prefers an explicit CHROMIUM_PATH over everything", () => {
@@ -35,6 +41,30 @@ describe("hasResultsPayload", () => {
 
   it("rejects a shell without the payload", () => {
     expect(hasResultsPayload("<html><body>sin datos</body></html>")).toBe(false);
+  });
+
+  it("rejects a home shell whose ds:1 lacks the search results shape", () => {
+    const shell =
+      "<title>Google Vuelos</title>" +
+      "AF_initDataCallback({key: 'ds:0', data: [[1]], sideChannel: {}});" +
+      "AF_initDataCallback({key: 'ds:1', data: [[1,2,3,4,5],[[]]], sideChannel: {}});";
+    expect(hasResultsPayload(shell)).toBe(false);
+  });
+});
+
+describe("detectWall", () => {
+  it("detects Google's sorry block page", () => {
+    expect(detectWall("https://www.google.com/sorry/index?continue=x")).toBe("sorry");
+  });
+
+  it("detects a consent wall", () => {
+    expect(detectWall("https://consent.google.com/m?continue=x")).toBe("consent");
+  });
+
+  it("returns null for a normal search page", () => {
+    expect(
+      detectWall("https://www.google.com/travel/flights/search?tfs=abc"),
+    ).toBeNull();
   });
 });
 

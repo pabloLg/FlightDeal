@@ -276,6 +276,18 @@ export default async function DashboardPage({
 
       <FeaturedDeals
         deals={deals}
+        emptySearches={(searches ?? [])
+          .filter((s) => !cheapestBySearch.has(s.id))
+          .map((s) => ({
+            searchId: s.id,
+            origin: s.origin,
+            destination: s.destination,
+            departDate: s.depart_date,
+            returnDate: s.return_date,
+            tripType: s.trip_type,
+            executionStatus: lastExecution.get(s.id)?.status ?? null,
+            cities,
+          }))}
         searchCount={searchIds.length}
         profileCurrency={profileCurrency}
         initialGroupBy={initialGroupBy}

@@ -71,6 +71,12 @@ export async function createSearch(
   if (!values.origin || !values.destination) {
     return { error: "Origen y destino son obligatorios" };
   }
+  if (!values.depart_date || !isYmd(values.depart_date)) {
+    return { error: "La fecha de salida es obligatoria" };
+  }
+  if (values.depart_date < new Date().toISOString().slice(0, 10)) {
+    return { error: "La fecha de salida no puede estar en el pasado" };
+  }
   const runInterval = readInterval(formData);
   if (runInterval === null) {
     return { error: "Frecuencia de búsqueda no válida" };
@@ -99,6 +105,12 @@ export async function updateSearch(
 ): Promise<SearchFormState> {
   const supabase = await requireUser();
   const values = readForm(formData);
+  if (!values.depart_date || !isYmd(values.depart_date)) {
+    return { error: "La fecha de salida es obligatoria" };
+  }
+  if (values.depart_date < new Date().toISOString().slice(0, 10)) {
+    return { error: "La fecha de salida no puede estar en el pasado" };
+  }
   const runInterval = readInterval(formData);
   if (runInterval === null) {
     return { error: "Frecuencia de búsqueda no válida" };

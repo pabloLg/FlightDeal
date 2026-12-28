@@ -56,8 +56,8 @@ export function SearchRunProvider({ children }: { children: ReactNode }) {
         }
         const { executionId } = await res.json();
 
-        for (let i = 0; i < 60; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 600));
+        for (let i = 0; i < 100; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 750));
           const status = await fetch(`/api/searches/${searchId}`);
           if (!status.ok) continue;
           const { execution } = await status.json();

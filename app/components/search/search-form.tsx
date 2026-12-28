@@ -51,7 +51,7 @@ export function SearchForm() {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="depart_date">Salida</Label>
-            <Input id="depart_date" name="depart_date" type="date" />
+            <Input id="depart_date" name="depart_date" type="date" required />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="return_date">Regreso</Label>

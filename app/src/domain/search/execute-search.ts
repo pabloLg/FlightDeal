@@ -31,7 +31,7 @@ export function toSearchParams(
   return {
     origin: search.origin,
     destination: search.destination,
-    departDate: search.depart_date ?? "2026-01-01",
+    departDate: search.depart_date ?? new Date().toISOString().slice(0, 10),
     returnDate: search.return_date ?? undefined,
     tripType: search.trip_type,
     cabinClass: search.cabin_class,

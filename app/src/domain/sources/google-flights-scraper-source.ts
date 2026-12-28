@@ -90,6 +90,7 @@ export class GoogleFlightsScraperSource implements FlightSource {
   ): Promise<FlightOption[]> {
     if (
       !this.returnLegsFetcher ||
+      options.length === 0 ||
       params.tripType !== "round_trip" ||
       !params.returnDate ||
       (params.flexDays ?? 0) > 0

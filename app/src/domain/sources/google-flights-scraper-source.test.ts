@@ -129,6 +129,16 @@ describe("structureGuard", () => {
     expect(result.ok).toBe(false);
     expect(result.reason).toBe("parse_failed:ds1_missing_or_corrupt");
   });
+
+  it("fails closed on the Google Flights shell whose ds:1 is not a search payload", () => {
+    const shell =
+      "<title>Google Vuelos</title>" +
+      "AF_initDataCallback({key: 'ds:0', data: [[1]], sideChannel: {}});" +
+      "AF_initDataCallback({key: 'ds:1', data: [[1,2,3,4,5],[[]]], sideChannel: {}});";
+    const result = structureGuard(shell);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe("parse_failed:ds1_not_search_results");
+  });
 });
 
 describe("GoogleFlightsScraperSource", () => {
@@ -210,6 +220,22 @@ describe("GoogleFlightsScraperSource return legs (click-through)", () => {
     expect(enriched?.totalDurationMin).toBe(175);
     // The cheapest return wins the tie at 103 EUR, not the 20:30 flight.
     expect(result.options.filter((o) => o.inboundLegs.length > 0)).toHaveLength(1);
+  });
+
+  it("skips the return fetch when the outbound search has no options", async () => {
+    let called = false;
+    const source = new GoogleFlightsScraperSource(
+      () => Promise.resolve(readNoResultsFixture()),
+      () => {
+        called = true;
+        return Promise.resolve(readReturnLegsFixture());
+      },
+    );
+    const result = await source.search(params);
+    expect(called).toBe(false);
+    expect(result.options).toHaveLength(0);
+    expect(result.degraded).toBe(false);
+    expect(result.message).toBe("no_flights");
   });
 
   it("skips the return fetch for one-way searches", async () => {

@@ -25,7 +25,7 @@ export function useRefreshDeal(searchId: string, returnDate: string | null) {
             return;
           }
 
-          for (let attempt = 0; attempt < 20; attempt++) {
+          for (let attempt = 0; attempt < 40; attempt++) {
             const response = await fetch(`/api/searches/${searchId}`, {
               cache: "no-store",
             });
