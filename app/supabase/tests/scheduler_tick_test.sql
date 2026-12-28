@@ -2,7 +2,7 @@
 -- Requiere `supabase start` + `supabase db reset` (usa el perfil demo del seed).
 begin;
 
-select plan(13);
+select plan(14);
 
 -- Aísla el test dentro de la transacción (rollback al final): el scheduler sólo
 -- debe ver las búsquedas y ejecuciones de este fichero.
@@ -30,6 +30,16 @@ values
   -- excluidas: deshabilitada y con ejecución pendiente
   ('00000000-0000-4000-8000-000000000108', '00000000-0000-0000-0000-000000000001', 'MAD', 'LHR', current_date + 10, false, 24),
   ('00000000-0000-4000-8000-000000000109', '00000000-0000-0000-0000-000000000001', 'MAD', 'LHR', current_date + 10, true, 24);
+
+-- excluida: archivada manualmente aunque la fecha sea futura
+insert into public.searches (
+  id, profile_id, origin, destination, depart_date, enabled, run_interval_hours, archived_at
+)
+values (
+  '00000000-0000-4000-8000-000000000111',
+  '00000000-0000-0000-0000-000000000001',
+  'MAD', 'CDG', current_date + 10, true, 24, now()
+);
 
 insert into public.search_executions (search_id, status, created_at, finished_at)
 values
@@ -62,6 +72,7 @@ select ok(not exists (select 1 from pg_temp.tick_result where search_id = '00000
 select ok(exists (select 1 from pg_temp.tick_result where search_id = '00000000-0000-4000-8000-000000000107'), 'la gracia de 5 min permite lanzar a las 23 h 56 min');
 select ok(not exists (select 1 from pg_temp.tick_result where search_id = '00000000-0000-4000-8000-000000000108'), 'excluye la búsqueda deshabilitada');
 select ok(not exists (select 1 from pg_temp.tick_result where search_id = '00000000-0000-4000-8000-000000000109'), 'excluye la búsqueda con ejecución pendiente');
+select ok(not exists (select 1 from pg_temp.tick_result where search_id = '00000000-0000-4000-8000-000000000111'), 'excluye la búsqueda archivada manualmente');
 
 select is(
   (select count(*)::int from public.search_executions where search_id in (
@@ -81,7 +92,8 @@ select is(
     '00000000-0000-4000-8000-000000000104',
     '00000000-0000-4000-8000-000000000106',
     '00000000-0000-4000-8000-000000000108',
-    '00000000-0000-4000-8000-000000000109'
+    '00000000-0000-4000-8000-000000000109',
+    '00000000-0000-4000-8000-000000000111'
   ) and status = 'running'),
   0,
   'no inserta ejecuciones para las búsquedas excluidas'

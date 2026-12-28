@@ -8,6 +8,8 @@ import { Clock, Flame, Plane, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { useSearchRun } from "@/lib/search-run";
+import { SearchQuickActions } from "@/components/search/search-quick-actions";
+import type { SearchRow } from "@/components/search/edit-search-form";
 import { FavoriteButton } from "./favorite-button";
 import { UpdateBanner } from "./update-banner";
 import { WeeklyCalendar } from "./weekly-calendar";
@@ -143,7 +145,13 @@ function Direction({
   );
 }
 
-export function OfferCard({ data }: { data: OfferCardData }) {
+export function OfferCard({
+  data,
+  search,
+}: {
+  data: OfferCardData;
+  search: SearchRow;
+}) {
   const outDate = outboundDepartDate(data.outboundLegs);
   const [selectedDate, setSelectedDate] = useState<string | null>(
     outDate || data.departDate || data.availableDates?.[0] || null,
@@ -266,6 +274,7 @@ export function OfferCard({ data }: { data: OfferCardData }) {
         )}
       >
         {hero}
+        <SearchQuickActions search={search} />
         <div className="px-4 pb-5 pt-4 sm:px-6 flex-1 flex flex-col">
           {calendarBlock}
           <div className="mt-3">
@@ -294,6 +303,7 @@ export function OfferCard({ data }: { data: OfferCardData }) {
       )}
     >
       {hero}
+      <SearchQuickActions search={search} />
 
       <div className="@container px-4 pb-5 pt-4 sm:px-6 flex-1 flex flex-col">
         {calendarBlock}

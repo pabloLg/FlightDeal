@@ -132,10 +132,24 @@ export async function toggleSearch(id: string, enabled: boolean): Promise<void> 
   revalidatePath("/dashboard");
 }
 
+export async function archiveSearch(id: string, archived: boolean): Promise<void> {
+  const supabase = await requireUser();
+  const { error } = await supabase
+    .from("searches")
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard");
+  revalidatePath("/archived");
+  revalidatePath("/alerts");
+}
+
 export async function deleteSearch(id: string): Promise<void> {
   const supabase = await requireUser();
-  await supabase.from("searches").delete().eq("id", id);
+  const { error } = await supabase.from("searches").delete().eq("id", id);
+  if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
+  revalidatePath("/archived");
 }
 
 function isYmd(s: string): boolean {

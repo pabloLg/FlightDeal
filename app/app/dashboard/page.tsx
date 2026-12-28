@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { type Deal as DealType } from "@/components/deals/deal-card";
 import { FeaturedDeals } from "@/components/deals/featured-deals";
+import type { SearchRow } from "@/components/search/edit-search-form";
 import { SearchHero } from "@/components/search/search-hero";
 import { createClient } from "@/lib/supabase/server";
 import { SearchRunProvider } from "@/lib/search-run";
@@ -47,6 +48,24 @@ type StatRow = {
   avg_price_eur: number | null;
 };
 
+function toSearchRow(s: SearchRow): SearchRow {
+  return {
+    id: s.id,
+    origin: s.origin,
+    destination: s.destination,
+    depart_date: s.depart_date,
+    return_date: s.return_date,
+    trip_type: s.trip_type,
+    cabin_class: s.cabin_class,
+    stops: s.stops,
+    adults: s.adults,
+    enabled: s.enabled,
+    alert_threshold_eur: s.alert_threshold_eur,
+    date_flex_days: s.date_flex_days,
+    run_interval_hours: s.run_interval_hours,
+  };
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -73,13 +92,17 @@ export default async function DashboardPage({
       .from("searches")
       .select("*")
       .eq("profile_id", user.id)
+      .is("archived_at", null)
       .or(`depart_date.is.null,depart_date.gte.${today}`)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("currency").eq("id", user.id).single(),
   ]);
   const profileCurrency = profile?.currency ?? "EUR";
+  const activeSearches = (searches ?? []) as unknown as (SearchRow & {
+    created_at: string;
+  })[];
 
-  const searchIds = (searches ?? []).map((s) => s.id);
+  const searchIds = activeSearches.map((s) => s.id);
 
   const lastExecution = new Map<string, ExecutionRow>();
   const execRank = new Map<string, number>();
@@ -181,7 +204,7 @@ export default async function DashboardPage({
   // City names for every airport the page is about to draw, resolved once from
   // the static dataset and shared by all cards.
   const codes = new Set<string>();
-  for (const s of searches ?? []) {
+  for (const s of activeSearches) {
     codes.add(s.origin);
     codes.add(s.destination);
   }
@@ -216,7 +239,7 @@ export default async function DashboardPage({
 
   // One card per search: its best offer (cheapest observed option), as before
   // the favorites/grouping refactor expanded every option.
-  const deals: DealType[] = (searches ?? []).flatMap((s) => {
+  const deals: DealType[] = activeSearches.flatMap((s) => {
     const cheapest = cheapestBySearch.get(s.id);
     if (!cheapest) return [];
     const opt = cheapest.opt;
@@ -231,6 +254,7 @@ export default async function DashboardPage({
     return [
       {
         searchId: s.id,
+        search: toSearchRow(s),
         optionId: opt.id,
         origin: s.origin,
         destination: s.destination,
@@ -247,7 +271,7 @@ export default async function DashboardPage({
         legs: (opt.outbound_legs ?? []) as FlightLeg[],
         totalDurationMin: opt.total_duration_min,
         baseline,
-        createdAt: s.created_at as string,
+        createdAt: s.created_at,
         executedAt,
         availableDates,
         executionStatus,
@@ -257,7 +281,7 @@ export default async function DashboardPage({
     ];
   });
 
-  const lastCheckedAt = (searches ?? [])
+  const lastCheckedAt = activeSearches
     .map((s) => lastExecution.get(s.id)?.finished_at ?? null)
     .filter((value): value is string => value != null)
     .sort()
@@ -276,15 +300,10 @@ export default async function DashboardPage({
 
       <FeaturedDeals
         deals={deals}
-        emptySearches={(searches ?? [])
+        emptySearches={activeSearches
           .filter((s) => !cheapestBySearch.has(s.id))
           .map((s) => ({
-            searchId: s.id,
-            origin: s.origin,
-            destination: s.destination,
-            departDate: s.depart_date,
-            returnDate: s.return_date,
-            tripType: s.trip_type,
+            search: toSearchRow(s),
             executionStatus: lastExecution.get(s.id)?.status ?? null,
             cities,
           }))}

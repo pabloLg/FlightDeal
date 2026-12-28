@@ -2,10 +2,12 @@
 
 import { OfferCard, type OfferCardData } from "./offer-card";
 import { buildBookingUrl } from "@/lib/flight-display";
+import type { SearchRow } from "@/components/search/edit-search-form";
 import type { CabinClass, FlightLeg, Stops, TripType } from "@/src/domain/sources/types";
 
 export type Deal = {
   searchId: string;
+  search: SearchRow;
   optionId: string;
   origin: string;
   destination: string;
@@ -70,5 +72,5 @@ export function DealCard({ deal, featured }: { deal: Deal; featured?: boolean })
     featured,
     isFavorite: deal.isFavorite,
   };
-  return <OfferCard data={data} />;
+  return <OfferCard data={data} search={deal.search} />;
 }

@@ -8,7 +8,7 @@ import { AlertList, type AlertItem } from "@/components/alerts/alert-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { isoDaysAgo } from "@/src/domain/deals/date-window";
-import { isSearchExpired } from "@/src/domain/search/archive";
+import { isSearchArchived } from "@/src/domain/search/archive";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ type AlertSearch = {
   origin: string;
   destination: string;
   depart_date: string | null;
+  archived_at: string | null;
 };
 
 type AlertEdge = {
@@ -35,7 +36,7 @@ type DispatchRow = {
   alerts_edge: AlertEdge | AlertEdge[];
 };
 
-type AlertWithDate = AlertItem & { departDate: string | null };
+type AlertWithDate = AlertItem & { archived: boolean };
 
 function first<T>(value: T | T[] | undefined): T | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -55,14 +56,14 @@ export default async function AlertsPage({
   const sp = await searchParams;
   const tab = sp.tab === "archivadas" ? "archivadas" : "activas";
 
+  const today = isoDaysAgo(0);
   const { data: dispatches } = await supabase
     .from("alert_dispatches")
     .select(
-      "id, price_eur, status, dispatched_at, alerts_edge!inner(threshold_eur, searches!inner(origin, destination, depart_date))",
+      "id, price_eur, status, dispatched_at, alerts_edge!inner(threshold_eur, searches!inner(origin, destination, depart_date, archived_at))",
     )
     .order("dispatched_at", { ascending: false });
 
-  const today = isoDaysAgo(0);
   const rows: AlertWithDate[] = ((dispatches ?? []) as unknown as DispatchRow[]).map(
     (dispatch) => {
       const edge = first(dispatch.alerts_edge);
@@ -76,17 +77,21 @@ export default async function AlertsPage({
         price: Number(dispatch.price_eur),
         status: dispatch.status,
         dispatchedAt: dispatch.dispatched_at,
-        departDate: search?.depart_date ?? null,
+        archived:
+          search != null &&
+          isSearchArchived(
+            {
+              depart_date: search.depart_date,
+              archived_at: search.archived_at,
+            },
+            today,
+          ),
       };
     },
   );
 
-  const active = rows.filter(
-    (row) => !isSearchExpired({ depart_date: row.departDate }, today),
-  );
-  const archived = rows.filter((row) =>
-    isSearchExpired({ depart_date: row.departDate }, today),
-  );
+  const active = rows.filter((row) => !row.archived);
+  const archived = rows.filter((row) => row.archived);
   const shown = tab === "archivadas" ? archived : active;
 
   return (
@@ -97,7 +102,7 @@ export default async function AlertsPage({
         </h1>
         <p className="text-sm text-muted-foreground">
           Avisos disparados por tus umbrales. Las alertas de búsquedas vencidas
-          se muestran en Archivadas.
+          o archivadas se muestran en Archivadas.
         </p>
       </div>
 
@@ -141,7 +146,7 @@ export default async function AlertsPage({
           }
           body={
             tab === "archivadas"
-              ? "Las alertas de búsquedas vencidas aparecerán aquí."
+              ? "Las alertas de búsquedas vencidas o archivadas aparecerán aquí."
               : "Cuando el mejor precio de una ruta activa baje de su umbral, lo verás aquí."
           }
         />

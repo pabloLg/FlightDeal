@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/toast";
+import type { SearchRow } from "@/components/search/edit-search-form";
 import { OfferCard, type OfferCardData } from "./offer-card";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,9 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/actions/search", () => ({
   refreshDealForDate: vi.fn(),
+  archiveSearch: vi.fn(),
+  deleteSearch: vi.fn(),
+  updateSearch: vi.fn(),
 }));
 vi.mock("@/app/actions/favorites", () => ({
   toggleFavorite: vi.fn(),
@@ -71,10 +75,26 @@ const data: OfferCardData = {
   featured: false,
 };
 
+const search: SearchRow = {
+  id: "search-1",
+  origin: "MAD",
+  destination: "BCN",
+  depart_date: "2026-12-20",
+  return_date: null,
+  trip_type: "one_way",
+  cabin_class: "economy",
+  stops: "any",
+  adults: 1,
+  enabled: true,
+  alert_threshold_eur: null,
+  date_flex_days: 0,
+  run_interval_hours: 24,
+};
+
 function renderCard(overrides: Partial<OfferCardData> = {}) {
   return render(
     <ToastProvider>
-      <OfferCard data={{ ...data, ...overrides }} />
+      <OfferCard data={{ ...data, ...overrides }} search={search} />
     </ToastProvider>,
   );
 }

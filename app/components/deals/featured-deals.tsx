@@ -7,6 +7,8 @@ import { cn } from "cn";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
+import type { SearchRow } from "@/components/search/edit-search-form";
+import { SearchQuickActions } from "@/components/search/search-quick-actions";
 import {
   GROUP_BY_OPTIONS,
   groupDeals,
@@ -58,12 +60,7 @@ function groupHeading(group: DealGroup<Deal>, by: GroupBy) {
 }
 
 export type EmptySearch = {
-  searchId: string;
-  origin: string;
-  destination: string;
-  departDate: string | null;
-  returnDate: string | null;
-  tripType: "round_trip" | "one_way";
+  search: SearchRow;
   executionStatus: string | null;
   cities: Record<string, string>;
 };
@@ -76,14 +73,15 @@ function emptySearchMessage(status: string | null): string {
   return "Todavía no se ha ejecutado esta búsqueda.";
 }
 
-function EmptySearchCard({ search }: { search: EmptySearch }) {
-  const city = (code: string) => search.cities[code] ?? code;
-  const dates = search.departDate ? `Salida ${search.departDate}` : "Sin fecha fija";
-  const back = search.returnDate ? ` · regreso ${search.returnDate}` : "";
-  const trip = search.tripType === "one_way" ? " · solo ida" : "";
+function EmptySearchCard({ item }: { item: EmptySearch }) {
+  const search = item.search;
+  const city = (code: string) => item.cities[code] ?? code;
+  const dates = search.depart_date ? `Salida ${search.depart_date}` : "Sin fecha fija";
+  const back = search.return_date ? ` · regreso ${search.return_date}` : "";
+  const trip = search.trip_type === "one_way" ? " · solo ida" : "";
   return (
-    <article className="flex flex-col gap-3 rounded-[25px] border border-dashed border-border bg-card p-5 shadow-soft">
-      <div className="flex items-center gap-3">
+    <article className="overflow-hidden rounded-[25px] border border-dashed border-border bg-card shadow-soft">
+      <div className="flex items-center gap-3 p-5 pb-3">
         <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky text-brand" aria-hidden>
           <Plane className="size-5" />
         </div>
@@ -96,18 +94,21 @@ function EmptySearchCard({ search }: { search: EmptySearch }) {
           </div>
         </div>
       </div>
-      <div className="text-xs text-muted-foreground">
-        {dates}
-        {back}
-        {trip}
+      <SearchQuickActions search={search} />
+      <div className="flex flex-col gap-3 p-5 pt-4">
+        <div className="text-xs text-muted-foreground">
+          {dates}
+          {back}
+          {trip}
+        </div>
+        <p className="text-sm text-muted-foreground">{emptySearchMessage(item.executionStatus)}</p>
+        <Link
+          className="flex min-h-11 items-center justify-center rounded-xl border border-brand/40 bg-sky px-3 text-sm font-extrabold text-brand-dark transition-colors hover:bg-sky-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          href={`/searches/${search.id}`}
+        >
+          Ver vuelos
+        </Link>
       </div>
-      <p className="text-sm text-muted-foreground">{emptySearchMessage(search.executionStatus)}</p>
-      <Link
-        className="flex min-h-11 items-center justify-center rounded-xl border border-brand/40 bg-sky px-3 text-sm font-extrabold text-brand-dark transition-colors hover:bg-sky-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        href={`/searches/${search.searchId}`}
-      >
-        Ver vuelos
-      </Link>
     </article>
   );
 }
@@ -350,8 +351,8 @@ export function FeaturedDeals({
                 Sin oferta todavía
               </h3>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {emptySearches.map((search) => (
-                  <EmptySearchCard key={search.searchId} search={search} />
+                {emptySearches.map((item) => (
+                  <EmptySearchCard key={item.search.id} item={item} />
                 ))}
               </div>
             </section>

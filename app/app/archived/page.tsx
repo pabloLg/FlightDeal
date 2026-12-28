@@ -3,9 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Archive } from "lucide-react";
 
+import { ArchiveSearchButton } from "@/components/search/archive-search-button";
+import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { isoDaysAgo } from "@/src/domain/deals/date-window";
+import { isSearchArchived, isSearchExpired } from "@/src/domain/search/archive";
 import { cityMapFor } from "@/src/domain/sources/airports";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +24,7 @@ type ArchivedSearch = {
   depart_date: string | null;
   return_date: string | null;
   trip_type: "round_trip" | "one_way";
+  archived_at: string | null;
 };
 
 const fmtDay = (iso: string | null) => {
@@ -43,13 +47,13 @@ export default async function ArchivedPage() {
   const today = isoDaysAgo(0);
   const { data: searches } = await supabase
     .from("searches")
-    .select("id, origin, destination, depart_date, return_date, trip_type")
+    .select("id, origin, destination, depart_date, return_date, trip_type, archived_at")
     .eq("profile_id", user.id)
-    .not("depart_date", "is", null)
-    .lt("depart_date", today)
-    .order("depart_date", { ascending: false });
+    .order("depart_date", { ascending: false, nullsFirst: false });
 
-  const rows = (searches ?? []) as ArchivedSearch[];
+  const rows = ((searches ?? []) as ArchivedSearch[]).filter((search) =>
+    isSearchArchived(search, today),
+  );
   const codes = new Set<string>();
   for (const search of rows) {
     codes.add(search.origin);
@@ -64,8 +68,8 @@ export default async function ArchivedPage() {
           Búsquedas archivadas
         </h1>
         <p className="text-sm text-muted-foreground">
-          Búsquedas cuya fecha de salida ya pasó. No se ejecutan en las
-          comprobaciones programadas.
+          Búsquedas cuya fecha de salida ya pasó o que has archivado manualmente.
+          No se ejecutan en las comprobaciones programadas.
         </p>
       </div>
 
@@ -73,38 +77,49 @@ export default async function ArchivedPage() {
         <EmptyState
           icon={<Archive className="size-8" aria-hidden />}
           title="Sin búsquedas archivadas"
-          body="Cuando pase la fecha de salida de una búsqueda, aparecerá aquí."
+          body="Cuando pase la fecha de salida de una búsqueda o la archives, aparecerá aquí."
         />
       ) : (
         <ul className="flex flex-col gap-3">
-          {rows.map((search) => (
-            <li
-              key={search.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-soft ring-1 ring-foreground/10"
-            >
-              <div className="min-w-0">
-                <div className="font-semibold text-brand-dark">
-                  {search.origin} → {search.destination}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {cities[search.origin] ?? search.origin} →{" "}
-                  {cities[search.destination] ?? search.destination}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  Salida {fmtDay(search.depart_date)}
-                  {search.trip_type === "round_trip"
-                    ? ` · Regreso ${fmtDay(search.return_date)}`
-                    : " · Solo ida"}
-                </div>
-              </div>
-              <Link
-                href={`/searches/${search.id}`}
-                className="text-sm font-semibold text-brand hover:underline"
+          {rows.map((search) => {
+            const expired = isSearchExpired(search, today);
+            const manual = search.archived_at != null;
+            return (
+              <li
+                key={search.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-soft ring-1 ring-foreground/10"
               >
-                Ver resultados →
-              </Link>
-            </li>
-          ))}
+                <div className="min-w-0">
+                  <div className="font-semibold text-brand-dark">
+                    {search.origin} → {search.destination}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {cities[search.origin] ?? search.origin} →{" "}
+                    {cities[search.destination] ?? search.destination}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>
+                      Salida {fmtDay(search.depart_date)}
+                      {search.trip_type === "round_trip"
+                        ? ` · Regreso ${fmtDay(search.return_date)}`
+                        : " · Solo ida"}
+                    </span>
+                    {expired ? <Badge variant="warn">Vencida</Badge> : null}
+                    {manual ? <Badge variant="info">Archivada</Badge> : null}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {manual ? <ArchiveSearchButton searchId={search.id} /> : null}
+                  <Link
+                    href={`/searches/${search.id}`}
+                    className="text-sm font-semibold text-brand hover:underline"
+                  >
+                    Ver resultados →
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </main>
